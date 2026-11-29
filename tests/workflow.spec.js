@@ -264,6 +264,10 @@ async function analyseInvestigation(page, { beforeSubmit } = {}) {
   await expect(page.locator('#phase-4')).toBeVisible();
   await expect(page.locator('[data-i18n="meanNote"]')).toHaveCount(0);
   await expect(page.locator('[data-i18n="mean"]')).toHaveText(/清晰區的總直徑平均值計算|Mean clear-zone total diameter calculation/);
+  await expect(page.locator('#submitInquiry')).toHaveText('觀看學習重點以回答反思題目 →');
+  await expect(page.locator('#submitInquiry .submit-reflection-emphasis')).toHaveText('回答反思題目');
+  await expect(page.locator('#submitInquiry .submit-reflection-emphasis')).toHaveCSS('color','rgb(185, 28, 28)');
+  await page.locator('#submitInquiry').screenshot({path:'artifacts/teacher-dashboard/reflection-button-zh.png'});
   await expect(page.locator('#mean-C').locator('..')).toContainText(/C（對照）|C \(control\)/);
   const state = await current(page);
   for (const sample of SAMPLES) {

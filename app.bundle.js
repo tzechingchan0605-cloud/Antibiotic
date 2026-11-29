@@ -23701,8 +23701,321 @@ var require_exceljs_min = __commonJS({
   }
 });
 
-// paperwork/fingerprint.js
-var PAPER_FINGERPRINT = "19c389d0db6cf1fc95e99cbfec2eaa7c748ed90d6963303484f70ab6c2f6af44";
+// model.js
+var MODULE_ID = "VL_BIO_ANTIBIOTICS";
+var TEACHER_EMAIL = "tzechingchan0605@gmail.com";
+var KEYS = { records: "vl4.antibiotics.records.v1", current: "vl4.antibiotics.current.v1" };
+var SAMPLES = ["X", "Y", "Z", "C"];
+var DISC_MM = 6;
+var ACTUAL_REPLICATES = 3;
+var PLATE_CENTER = 200;
+var DEFAULT_POSITIONS = { X: { x: 130, y: 130 }, Y: { x: 270, y: 130 }, Z: { x: 130, y: 270 }, C: { x: 270, y: 270 } };
+var GRID = [];
+for (let y = 56; y <= 344; y += 12) for (let x = 56; x <= 344; x += 12) if (Math.hypot(x - 200, y - 200) < 146) GRID.push({ x, y });
+var nowISO = () => (/* @__PURE__ */ new Date()).toISOString();
+var clone = (value) => structuredClone(value);
+var isTeacher = (profile) => profile?.email?.toLowerCase().trim() === TEACHER_EMAIL;
+function freshRecord(profile, demo = false) {
+  return {
+    schemaVersion: 1,
+    analysisVersion: 2,
+    rubricVersion: 4,
+    taskVersion: "VL4-reflection-no-citation-6",
+    conclusionVersion: 2,
+    moduleId: MODULE_ID,
+    id: crypto.randomUUID(),
+    version: 0,
+    profile: clone(profile),
+    demo,
+    createdAt: nowISO(),
+    savedAt: nowISO(),
+    phase: 1,
+    unlocked: 1,
+    submittedAt: null,
+    reflectionSubmittedAt: null,
+    answers: { iv: [], dv: [], cv: [], assumptions: [] },
+    original: null,
+    actualReplicates: 3,
+    experiment: { version: 1, incubator: { temperature: null, hours: null }, incubatedAt: null },
+    plates: Array.from({ length: 3 }, (_, i) => ({
+      id: `plate-${i + 1}`,
+      label: `P${i + 1}`,
+      seed: crypto.getRandomValues(new Uint32Array(1))[0],
+      preparation: { version: 1, orientation: "top", crossMarked: false, quadrantLabels: { NW: "", NE: "", SW: "", SE: "" }, dropperLoaded: false, covered: false, inverted: false, ready: false, forcepsState: "dirty", discInForceps: null, sterilizationCycles: 0 },
+      rotation: 0,
+      coverage: [],
+      discPositions: {},
+      inoculated: false,
+      result: null,
+      completed: false,
+      operations: []
+    })),
+    measurements: {},
+    means: {},
+    graph: { values: {}, confirmedAt: null },
+    design: { image: "", description: "", saved: false },
+    extension: { started: false },
+    events: [],
+    timing: { 1: 0, 2: 0, 3: 0, 4: 0 }
+  };
+}
+function toPlatePoint(point, rotation) {
+  const a = -rotation * Math.PI / 180, x = point.x - 200, y = point.y - 200;
+  return { x: 200 + x * Math.cos(a) - y * Math.sin(a), y: 200 + x * Math.sin(a) + y * Math.cos(a) };
+}
+function addCoverage(plate, point, radius = 25) {
+  const covered = new Set(plate.coverage);
+  GRID.forEach((p, i) => {
+    if (Math.hypot(p.x - point.x, p.y - point.y) <= radius) covered.add(i);
+  });
+  plate.coverage = [...covered].sort((a, b) => a - b);
+  return coverageFraction(plate);
+}
+var coverageFraction = (plate) => plate.coverage.length / GRID.length;
+function generateResult(plate) {
+  if (plate.result) return plate.result;
+  let s = plate.seed >>> 0;
+  const next = () => {
+    s = 1664525 * s + 1013904223 >>> 0;
+    return s / 4294967296;
+  };
+  plate.result = { X: Math.round((17.7 + next() * 1.6) * 10) / 10, Y: 0, Z: Math.round((26 + next() * 2) * 10) / 10, C: 0 };
+  plate.completed = true;
+  return plate.result;
+}
+function clearZoneDiameter(plate, sample) {
+  const raw = plate?.result?.[sample];
+  if (raw === void 0 || raw === null || raw === "" || !Number.isFinite(Number(raw))) return null;
+  return Number(raw) <= DISC_MM ? 0 : Number(raw);
+}
+function validDecimal(value, min = 0, max = 40, precision = 1) {
+  if (value === null || value === void 0 || String(value).trim() === "") return false;
+  if (!/^\d+(\.\d+)?$/.test(String(value).trim())) return false;
+  const n = Number(value), factor = 10 ** precision;
+  return Number.isFinite(n) && n >= min && n <= max && Math.abs(n * factor - Math.round(n * factor)) < 1e-7;
+}
+var validReplicates = (value) => /^\d+$/.test(String(value)) && Number.isSafeInteger(Number(value)) && Number(value) > 0;
+function confirmMeasurement(record, plateId, sample, reading) {
+  if (record.submittedAt) throw Error("locked");
+  if (!["yes", "no"].includes(reading.visible) || !validDecimal(reading.value, 0, 40)) throw Error("invalid measurement");
+  const group = record.measurements[plateId] ??= {};
+  const old = group[sample] ?? {};
+  const confirmed = { value: String(reading.value), visible: reading.visible, note: reading.note || "", at: nowISO() };
+  const revisions = clone(old.revisions || []);
+  if (old.first && JSON.stringify([old.last?.value, old.last?.visible, old.last?.note]) !== JSON.stringify([confirmed.value, confirmed.visible, confirmed.note])) revisions.push({ previous: clone(old.last), next: clone(confirmed) });
+  group[sample] = { ...reading, first: old.first || clone(confirmed), last: clone(confirmed), revisions, confirmedAt: confirmed.at };
+}
+var allMeasurements = (record) => record.plates.every((p) => p.completed && SAMPLES.every((s) => record.measurements[p.id]?.[s]?.confirmedAt));
+function captureOriginal(record) {
+  if (!record.original) record.original = { answers: clone(record.answers), plannedReplicates: Number(record.answers.plannedReplicates), plannedReplicateReason: record.answers.plannedReplicateReason, capturedAt: nowISO(), design: clone(record.design) };
+}
+function canonicalRecord(value) {
+  if (!value || value.moduleId !== MODULE_ID || value.demo || value.role === "teacher" || isTeacher(value.profile) || typeof value.id !== "string" || !/^[A-Za-z0-9_-]{8,120}$/.test(value.id) || !value.profile || typeof value.profile.name !== "string" || typeof value.profile.email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.profile.email) || !Array.isArray(value.plates) || !value.plates.every((p) => p && typeof p.id === "string") || value.schemaVersion !== void 0 && value.schemaVersion !== 1 || value.version !== void 0 && (!Number.isSafeInteger(value.version) || value.version < 0)) return null;
+  const copy = clone(value);
+  if (typeof copy.profile.className !== "string") {
+    if (typeof copy.profile.classInfo !== "string") return null;
+    copy.profile.className = copy.profile.classInfo;
+  }
+  copy.schemaVersion ??= 1;
+  copy.version ??= 1;
+  copy.demo ??= false;
+  return copy;
+}
+
+// analysis.js
+var ANALYSIS_VERSION = 2;
+var MC_QUESTIONS = [
+  { id: "zoneMeaning", number: 1, key: "zoneMeaning", correct: "inhibition", options: [["death", "zoneDeath"], ["inhibition", "zoneInhibition"], ["resistance", "zoneResistance"], ["viruses", "zoneViruses"]] },
+  { id: "zoneDiameterMeaning", number: 2, key: "zoneDiameterMeaning", correct: "extent", options: [["count", "diameterCount"], ["treatment", "diameterTreatment"], ["extent", "diameterExtent"], ["dose", "diameterDose"]] },
+  { id: "repeatPurpose", number: 4, key: "repeatPurpose", correct: "consistency", options: [["guarantee", "repeatGuarantee"], ["remeasure", "repeatRemeasure"], ["consistency", "repeatConsistency"], ["content", "repeatContent"]] },
+  { id: "repeatVariation", number: 5, key: "repeatVariation", correct: "check", options: [["delete", "variationDelete"], ["maximum", "variationMaximum"], ["average", "variationAverage"], ["check", "variationCheck"]] },
+  { id: "controlPurpose", number: 6, key: "controlPurpose", correct: "baseline", options: [["same", "controlSame"], ["treatment", "controlTreatment"], ["baseline", "controlBaseline"], ["increase", "controlIncrease"]] }
+];
+var EFFECTIVE_OPTIONS = [["X", "predictionX"], ["Y", "predictionY"], ["Z", "predictionZ"], ["X_Y", "predictionXY"], ["X_Z", "predictionXZ"], ["Y_Z", "predictionYZ"], ["all", "effectiveAll"], ["none", "effectiveNone"]];
+var EFFECTIVE_SAMPLE_OPTIONS = [["X", "predictionX"], ["Y", "predictionY"], ["Z", "predictionZ"], ["C", "blank"], ["none", "effectiveNone"]];
+var effectiveSelections = (value) => Array.isArray(value) ? value : value === "all" ? ["X", "Y", "Z"] : value === "none" ? ["none"] : typeof value === "string" ? value.split("_").filter(Boolean) : [];
+var CONCLUSION_FIELDS = ["effectiveSamples", "rank1", "rank2", "rank3", "rank4"];
+var ANALYSIS_FIELDS = [...MC_QUESTIONS.map((question) => question.id), ...CONCLUSION_FIELDS];
+var currentAnalysis = (record) => record.analysisVersion === ANALYSIS_VERSION;
+var analysisChecks = (record) => Object.fromEntries(MC_QUESTIONS.map((question) => [question.id, record.answers?.[question.id] ? record.answers[question.id] === question.correct : null]));
+
+// rubric.js
+var TOLERANCES = Object.freeze({ reading: 1, mean: 0.1, graph: 0.5 });
+var SAMPLE_IDS = Object.freeze(["X", "Y", "Z", "C"]);
+var VARIABLE_REFERENCE = Object.freeze({ iv: "sample", dv: "zone", cv: ["disc", "medium", "strain", "distribution", "preparation"] });
+var LEGACY_CV = Object.freeze([...VARIABLE_REFERENCE.cv, "observation"]);
+var controlVariableReference = (record) => record.answers?.cv?.includes("observation") ? LEGACY_CV : VARIABLE_REFERENCE.cv;
+var ASSUMPTION_REFERENCE = Object.freeze(["distribution", "sterile", "sameConditions"]);
+var numeric = (value) => value !== "" && value !== null && value !== void 0 && Number.isFinite(Number(value));
+var finiteNumber = (value) => numeric(value) ? Number(value) : null;
+var roundScore = (value) => Math.round(value * 100) / 100;
+var sameChoices = (actual, expected) => Array.isArray(actual) && actual.length === expected.length && new Set(actual).size === expected.length && expected.every((item) => actual.includes(item));
+function actualReplicates(record) {
+  return (record.plates || []).filter((plate) => plate.result && plate.completed).length;
+}
+function studentMean(record, sample) {
+  const plates = record.plates || [];
+  if (!plates.length) return null;
+  const values = plates.map((plate) => finiteNumber(record.measurements?.[plate.id]?.[sample]?.value));
+  return values.every((value) => value !== null) ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+}
+function conclusionChecks(record) {
+  const a = record.answers || {}, plates = record.plates || [];
+  const effective = ["X", "Y", "Z"].filter((sample) => plates.some((plate) => clearZoneDiameter(plate, sample) > 0));
+  const choices = effectiveSelections(a.effectiveSamples), selected = choices.includes("none") ? choices.length === 1 ? [] : ["invalid"] : choices;
+  const samples = choices.length ? plates.length > 0 && sameChoices(selected, effective) : null;
+  const ranking = ["rank1", "rank2", "rank3", "rank4"].map((key) => a[key]);
+  const means = Object.fromEntries(effective.map((sample) => [sample, studentMean(record, sample)]));
+  const reference = effective.every((sample) => means[sample] !== null) ? [...effective].sort((x, y) => means[y] - means[x]) : null;
+  let order = null;
+  if (ranking.every(Boolean) && reference) {
+    const ranked = ranking.slice(0, effective.length);
+    order = sameChoices(ranked, effective) && ranking.slice(effective.length).every((value) => value === "na") && ranked.every((sample, index) => index === 0 || means[ranked[index - 1]] + 1e-9 >= means[sample]);
+  }
+  return { samples, order, effective, reference };
+}
+function readingCheck(record, plate, sample, reading) {
+  const value = finiteNumber(reading?.value), reference = clearZoneDiameter(plate, sample);
+  if (value === null || reference === null || !["yes", "no"].includes(reading?.visible)) return null;
+  if (reference === 0) return value === 0 && reading.visible === "no";
+  return Math.abs(value - reference) <= TOLERANCES.reading + 1e-9 && reading.visible === "yes";
+}
+function meanCheck(record, sample) {
+  const value = finiteNumber(record.means?.[sample]), expected = studentMean(record, sample);
+  return value === null || expected === null ? null : Math.abs(value - expected) <= TOLERANCES.mean + 1e-9;
+}
+function graphCheck(record, sample) {
+  const value = finiteNumber(record.graph?.values?.[sample]), expected = finiteNumber(record.means?.[sample]);
+  return value === null || expected === null || !record.graph?.confirmedAt ? null : Math.abs(value - expected) <= TOLERANCES.graph + 1e-9;
+}
+function objectiveChecks(record) {
+  const a = record.answers || {};
+  const variableCheck = (value, expected) => Array.isArray(value) ? value.length ? sameChoices(value, [expected]) : null : value ? value === expected : null;
+  return {
+    ...analysisChecks(record),
+    iv: variableCheck(a.iv, "sample"),
+    dv: variableCheck(a.dv, "zone"),
+    cv: a.cv?.length ? sameChoices(a.cv, controlVariableReference(record)) : null,
+    assumptions: a.assumptions?.length ? sameChoices(a.assumptions, ASSUMPTION_REFERENCE) : null,
+    analysisDeath: a.analysisDeath ? a.analysisDeath === "cannot" : null,
+    analysisClinical: a.analysisClinical ? a.analysisClinical === "cannot" : null,
+    knowledgeBacteria: a.knowledgeBacteria ? a.knowledgeBacteria === "bacteria" : null,
+    knowledgeResistance: a.knowledgeResistance ? a.knowledgeResistance === "bacteria" : null,
+    knowledgeLimits: a.knowledgeLimits ? a.knowledgeLimits === "limited" : null
+  };
+}
+var SCORE_COLUMNS = [
+  { id: "observation", label: "\u89C0\u5BDF\uFF5C\u521D\u6B65\u89C0\u5BDF\uFF08\u6559\u5E2B\uFF09", group: "observing", max: 2, manual: true },
+  { id: "readings", label: "\u89C0\u5BDF\uFF5C\u76F4\u5F91\u53CA\u6709\u7121\u7D19\u789F\u5916\u6E05\u6670\u5340\uFF08\u81EA\u52D5\uFF09", group: "observing", max: 2 },
+  { id: "observing", label: "SPS \u89C0\u5BDF", group: "observing", max: 4, formula: ["observation", "readings"] },
+  { id: "iv", label: "\u5206\u985E\uFF5C\u81EA\u8B8A\u91CF\uFF08\u81EA\u52D5\uFF09", group: "classifying", max: 1 },
+  { id: "dv", label: "\u5206\u985E\uFF5C\u56E0\u8B8A\u91CF\uFF08\u81EA\u52D5\uFF09", group: "classifying", max: 1 },
+  { id: "cv", label: "\u5206\u985E\uFF5C\u63A7\u5236\u8B8A\u91CF\uFF08\u81EA\u52D5\uFF09", group: "classifying", max: 2 },
+  { id: "classifying", label: "SPS \u5206\u985E", group: "classifying", max: 4, formula: ["iv", "dv", "cv"] },
+  { id: "hypothesis", label: "\u8A2D\u8A08\uFF5C\u53EF\u6E2C\u8A66\u5047\u8AAA\u53CA\u7406\u7531\uFF08\u6559\u5E2B\uFF09", group: "designing", max: 1, manual: true },
+  { id: "repeat", label: "\u8A2D\u8A08\uFF5C\u539F\u59CB\u91CD\u8907\u5B89\u6392\u7406\u7531\uFF08\u6559\u5E2B\uFF09", group: "designing", max: 1, manual: true },
+  { id: "control", label: "\u8A2D\u8A08\uFF5C\u5C0D\u7167\u7406\u7531\uFF08\u6559\u5E2B\uFF09", group: "designing", max: 1, manual: true },
+  { id: "assumptions", label: "\u8A2D\u8A08\uFF5C\u63A2\u7A76\u5047\u8A2D\uFF08\u81EA\u52D5\uFF09", group: "designing", max: 1 },
+  { id: "designing", label: "SPS \u8A2D\u8A08\u63A2\u7A76", group: "designing", max: 4, formula: ["hypothesis", "repeat", "control", "assumptions"] },
+  { id: "designQuality", label: "\u5BE6\u4F5C\uFF5C\u74CA\u8102\u677F\u8A2D\u8A08\u54C1\u8CEA\uFF08\u6559\u5E2B\uFF09", group: "conducting", max: 2, manual: true },
+  { id: "methodEvaluation", label: "\u5BE6\u4F5C\uFF5C\u6AA2\u67E5\u53CA\u6539\u5584\u65B9\u6CD5\uFF08\u6559\u5E2B\uFF09", group: "conducting", max: 2, manual: true },
+  { id: "conducting", label: "SPS \u9032\u884C\u5BE6\u9A57", group: "conducting", max: 4, formula: ["designQuality", "methodEvaluation"] },
+  { id: "means", label: "\u63A8\u8AD6\uFF5C\u4F9D\u81EA\u5DF1\u7684\u8B80\u6578\u8A08\u7B97\u5E73\u5747\u503C\uFF08\u81EA\u52D5\uFF09", group: "inferring", max: 1 },
+  { id: "deathLimit", label: "\u63A8\u8AD6\uFF5C\u4E0D\u80FD\u8B49\u660E\u5168\u90E8\u6B7B\u4EA1\uFF08\u81EA\u52D5\uFF09", group: "inferring", max: 0.5 },
+  { id: "clinicalLimit", label: "\u63A8\u8AD6\uFF5C\u4E0D\u80FD\u5224\u5B9A\u6700\u4F73\u6CBB\u7642\uFF08\u81EA\u52D5\uFF09", group: "inferring", max: 0.5 },
+  { id: "evidenceAnalysis", label: "\u63A8\u8AD6\uFF5C\u4EE5\u5C0D\u7167\u53CA\u91CD\u8907\u7D50\u679C\u8AD6\u8B49\uFF08\u6559\u5E2B\uFF09", group: "inferring", max: 2, manual: true },
+  { id: "inferring", label: "SPS \u63A8\u8AD6", group: "inferring", max: 4, formula: ["means", "deathLimit", "clinicalLimit", "evidenceAnalysis"] },
+  { id: "graph", label: "\u6E9D\u901A\uFF5C\u68D2\u9AD8\u8207\u81EA\u5DF1\u7684\u5E73\u5747\u503C\uFF08\u81EA\u52D5\uFF09", group: "communicating", max: 2 },
+  { id: "writtenExpression", label: "\u6E9D\u901A\uFF5C\u66F8\u9762\u8868\u9054\uFF08\u6559\u5E2B\uFF09", group: "communicating", max: 2, manual: true },
+  { id: "communicating", label: "SPS \u6E9D\u901A", group: "communicating", max: 4, formula: ["graph", "writtenExpression"] },
+  { id: "sps", label: "SPS \u7E3D\u5206\uFF0824\uFF09", group: "score", max: 24, formula: ["observing", "classifying", "designing", "conducting", "inferring", "communicating"] },
+  { id: "knowledgeBacteria", label: "\u65B0\u77E5\u8B58\uFF5C\u6297\u751F\u7D20\u8207\u7D30\u83CC\u611F\u67D3\uFF08\u6559\u5E2B\uFF09", group: "knowledge", max: 2, manual: true },
+  { id: "knowledgeResistance", label: "\u65B0\u77E5\u8B58\uFF5C\u7D30\u83CC\u6297\u85E5\u6027\uFF08\u6559\u5E2B\uFF09", group: "knowledge", max: 2, manual: true },
+  { id: "knowledgeLimits", label: "\u65B0\u77E5\u8B58\uFF5C\u6E05\u6670\u5340\u53CA\u91CD\u8907\u7684\u9650\u5236\uFF08\u6559\u5E2B\uFF09", group: "knowledge", max: 2, manual: true },
+  { id: "knowledgeRevision", label: "\u65B0\u77E5\u8B58\uFF5C\u4EE5\u8B49\u64DA\u4FEE\u8A02\u539F\u59CB\u89E3\u91CB\uFF08\u6559\u5E2B\uFF09", group: "knowledge", max: 2, manual: true },
+  { id: "knowledge", label: "\u65B0\u77E5\u8B58\u7E3D\u5206\uFF088\uFF09", group: "knowledge", max: 8, formula: ["knowledgeBacteria", "knowledgeResistance", "knowledgeLimits", "knowledgeRevision"] },
+  { id: "overall", label: "\u6574\u9AD4\u7E3D\u5206\uFF0832\uFF09", group: "score", max: 32, formula: ["sps", "knowledge"] },
+  { id: "marking", label: "\u8A55\u5206\u72C0\u614B", group: "score" }
+];
+function automaticScores(record) {
+  const checks = objectiveChecks(record), a = record.answers || {};
+  const plates = record.plates || [];
+  const accurate = plates.flatMap((plate) => SAMPLE_IDS.map((sample) => readingCheck(record, plate, sample, record.measurements?.[plate.id]?.[sample]))).filter((check) => check === true).length;
+  const cv = Array.isArray(a.cv) ? a.cv : [], cvReference = controlVariableReference(record);
+  const validCV = cv.every((value) => cvReference.includes(value)) && new Set(cv).size === cv.length;
+  const scores = {
+    readings: roundScore(Math.min(12, accurate) / 12 * 2),
+    iv: checks.iv ? 1 : 0,
+    dv: checks.dv ? 1 : 0,
+    cv: validCV ? roundScore(cvReference.filter((value) => cv.includes(value)).length / cvReference.length * 2) : 0,
+    assumptions: checks.assumptions ? 1 : 0,
+    means: SAMPLE_IDS.filter((sample) => meanCheck(record, sample) === true).length / 4,
+    deathLimit: checks.analysisDeath ? 0.5 : 0,
+    clinicalLimit: checks.analysisClinical ? 0.5 : 0,
+    graph: SAMPLE_IDS.filter((sample) => graphCheck(record, sample) === true).length / 2
+  };
+  if (currentAnalysis(record)) {
+    const conclusion = conclusionChecks(record);
+    scores.selectedConclusion = (conclusion.samples === true ? 0.5 : 0) + (conclusion.order === true ? 0.5 : 0);
+    delete scores.deathLimit;
+    delete scores.clinicalLimit;
+    delete scores.graph;
+    for (const question of MC_QUESTIONS) scores[question.id] = checks[question.id] ? 1 : 0;
+  }
+  return scores;
+}
+var RUBRIC_ROWS = [
+  ["\u89C0\u5BDF\uFF5C\u521D\u6B65\u89C0\u5BDF", 2, "\u6559\u5E2B", "\u6307\u51FA\u9752\u9EF4\u83CC\uFF08\u771F\u83CC\uFF09\u9644\u8FD1\u7684\u53EF\u898B\u7D30\u83CC\u751F\u9577\u8F03\u5C11\uFF0C\u4E26\u5206\u958B\u89C0\u5BDF\u8207\u63A8\u6E2C\u3002", "1\uFF1A\u63CF\u8FF0\u76F8\u95DC\u73FE\u8C61\u4F46\u4F4D\u7F6E\u6216\u89C0\u5BDF\uFF0F\u63A8\u6E2C\u5340\u5206\u4E0D\u5B8C\u6574\u3002", "0\uFF1A\u672A\u63D0\u4F9B\u53EF\u8A55\u7B54\u6848\u3001\u7121\u95DC\u6216\u628A\u6A5F\u5236\u7576\u4F5C\u76F4\u63A5\u89C0\u5BDF\u3002", "observing"],
+  ["\u89C0\u5BDF\uFF5C\u76F4\u5F91\u53CA\u7D19\u789F\u5916\u6E05\u6670\u5340", 2, "\u81EA\u52D5", "12 \u500B\u6700\u5F8C\u8B80\u6578\u5747\u7B26\u5408\u6A21\u578B\u76F4\u5F91 \xB11 mm\uFF0C\u4E26\u6B63\u78BA\u5206\u8FA8\u7D19\u789F\u5916\u6709\uFF0F\u7121\u53EF\u898B\u6E05\u6670\u5340\u3002", "2 \xD7 \u7B26\u5408\u5169\u9805\u689D\u4EF6\u7684\u8B80\u6578\u6578\u76EE \xF7 12\uFF0C\u4FDD\u7559\u5169\u4F4D\u5C0F\u6578\u3002", "0\uFF1A\u6C92\u6709\u7B26\u5408\u5169\u9805\u689D\u4EF6\u7684\u8B80\u6578\u3002\u6C92\u6709\u6E05\u6670\u5340\u6642\uFF0C\u7E3D\u76F4\u5F91\u9808\u8A18 0\uFF0C\u4E26\u9078\u300C\u7121\u300D\u3002", "observing"],
+  ["\u5206\u985E\uFF5C\u81EA\u8B8A\u91CF\uFF0F\u56E0\u8B8A\u91CF\uFF0F\u63A7\u5236\u8B8A\u91CF", 4, "\u81EA\u52D5", "\u7D19\u789F\u6240\u542B\u6A23\u672C\uFF081\uFF09\uFF1B\u662F\u5426\u6709\u6E05\u6670\u5340\u53CA\u7E3D\u76F4\u5F91\uFF081\uFF09\uFF1B\u4E94\u9805\u63A7\u5236\uFF1A\u7D19\u789F\u5927\u5C0F\u3001\u74CA\u8102\u677F\u7684\u6210\u4EFD\u3001\u4F7F\u7528\u7684\u7D30\u83CC\u7A2E\u985E\u3001\u521D\u59CB\u7D30\u83CC\u5206\u5E03\u3001\u5404\u6A23\u672C\u9810\u8A2D\u88FD\u5099\u689D\u4EF6\uFF082\uFF09\u3002", "\u4E94\u9805\u63A7\u5236\u8B8A\u91CF\u6BCF\u9805 2/5\uFF1B\u5168\u9078\u6B63\u78BA\u5F97 2\uFF1B\u6574\u6B04\u4FDD\u7559\u5169\u4F4D\u5C0F\u6578\u3002", "\u9078\u5165\u81EA\uFF0F\u56E0\u8B8A\u91CF\u7B49\u4E0D\u9069\u7576\u63A7\u5236\u9805\uFF0C\u63A7\u5236\u8B8A\u91CF\u6B04 0\uFF1B\u672A\u7B54\u6216\u5206\u985E\u932F\u8AA4 0\u3002", "classifying"],
+  ["\u8A2D\u8A08\uFF5C\u53EF\u6E2C\u8A66\u5047\u8AAA\u53CA\u7406\u7531", 1, "\u6559\u5E2B", "1\uFF1A\u5BE6\u9A57\u524D\u63D0\u51FA\u53EF\u7528\u6A23\u672C\u8207\u8F09\u9AD4\u5C0D\u7167\u6BD4\u8F03\u7684\u9810\u6E2C\uFF0C\u4E26\u7D66\u51FA\u76F8\u95DC\u7406\u7531\u3002", "0.5\uFF1A\u53EF\u6E2C\u8A66\u9810\u6E2C\uFF0C\u4F46\u7406\u7531\u8F03\u8584\u5F31\u6216\u4E0D\u6E05\u695A\u3002", "0\uFF1A\u7121\u53EF\u6E2C\u8A66\u9810\u6E2C\u6216\u7121\u5BE6\u9A57\u524D\u8B49\u64DA\uFF1B\u5408\u7406\u4F46\u4E0D\u88AB\u7D50\u679C\u652F\u6301\u7684\u5047\u8AAA\u4E0D\u56E0\u6B64\u6263\u5206\u3002", "designing"],
+  ["\u8A2D\u8A08\uFF5C\u539F\u59CB\u91CD\u8907\u5B89\u6392\u7406\u7531", 1, "\u6559\u5E2B", "1\uFF1A\u8AAA\u660E\u7368\u7ACB\u91CD\u8907\u53EF\u6AA2\u67E5\u4E00\u81F4\u6027\uFF0F\u8B8A\u7570\uFF0C\u6B21\u6578\u5B89\u6392\u6709\u53EF\u884C\u6027\u7406\u7531\u3002", "0.5\uFF1A\u63D0\u53CA\u53EF\u9760\u6027\u4F46\u7F3A\u5C11\u7368\u7ACB\u6BD4\u8F03\u6216\u5B89\u6392\u7406\u7531\u3002", "0\uFF1A\u53EA\u6709\u6B21\u6578\u6216\u7121\u53EF\u8A55\u7406\u7531\u3002\u4E0D\u4EE5\u9078 3 \u6B21\u3001\u6B21\u6578\u8D8A\u591A\u7D66\u5206\u3002", "designing"],
+  ["\u8A2D\u8A08\uFF5C\u5C0D\u7167\u7406\u7531", 1, "\u6559\u5E2B", "1\uFF1A\u76F8\u540C\u8F09\u9AD4\u4F46\u4E0D\u542B\u6297\u751F\u7D20\u7684\u7D19\u789F\uFF0C\u89E3\u91CB\u6392\u9664\u8F09\u9AD4\uFF0F\u7D19\u789F\u5F71\u97FF\u53CA\u76F8\u540C\u689D\u4EF6\u3002", "0.5\uFF1A\u6709\u6070\u7576C\uFF08\u5C0D\u7167\uFF09\uFF0C\u4F46\u7406\u7531\u6216\u5171\u540C\u689D\u4EF6\u4E0D\u5B8C\u6574\u3002", "0\uFF1A\u7F3A\u4E4F\u9069\u7576\u5C0D\u7167\uFF0C\u6216\u7121\u53EF\u8A55\u7406\u7531\u3002", "designing"],
+  ["\u8A2D\u8A08\uFF5C\u63A2\u7A76\u5047\u8A2D", 1, "\u81EA\u52D5", "\u53EA\u9078\u521D\u59CB\u5206\u5E03\u53EF\u6BD4\u8F03\u3001\u7121\u984D\u5916\u6C61\u67D3\u3001\u76F8\u540C\u6A21\u64EC\u689D\u4EF6\u3002", "\u5168\u7D44\u6B63\u78BA\u624D\u5F97 1\uFF1B\u672C\u9805\u7121\u90E8\u5206\u5206\u3002", "\u932F\u9078\u3001\u6F0F\u9078\u6216\u672A\u7B54\uFF1B\u4E0D\u80FD\u5047\u8A2D\u900F\u660E\u5340\u6240\u6709\u7D30\u83CC\u5FC5\u5B9A\u6B7B\u4EA1\u3002", "designing"],
+  ["\u5BE6\u4F5C\uFF5C\u74CA\u8102\u677F\u8A2D\u8A08\u54C1\u8CEA", 2, "\u6559\u5E2B", "\u6E05\u695A\u6A19\u793A X\u3001Y\u3001Z\u3001\u5C0D\u7167\uFF1B\u7559\u8DB3\u9593\u8DDD\u53CA\u908A\u7DE3\u8DDD\u96E2\uFF1B\u80FD\u53C3\u7167\u5716\uFF0F\u6587\u5B57\u516C\u5E73\u6BD4\u8F03\u3002", "1\uFF1A\u57FA\u672C\u53EF\u884C\u4F46\u7F3A\u5C11\u4E00\u9805\u4E3B\u8981\u5B89\u6392\u3002", "0\uFF1A\u7121\u6CD5\u516C\u5E73\u6BD4\u8F03\uFF0F\u7121\u53EF\u8A55\u8A2D\u8A08\uFF1B\u53EF\u7528\u6587\u5B57\u53D6\u4EE3\u7E6A\u5716\u3002", "conducting"],
+  ["\u5BE6\u4F5C\uFF5C\u6AA2\u67E5\u53CA\u6539\u5584\u65B9\u6CD5", 2, "\u6559\u5E2B", "\u4F9D\u81EA\u5DF1\u7684\u7D50\u679C\u53CA\u64CD\u4F5C\u7D00\u9304\uFF0C\u5408\u7406\u6AA2\u67E5\u5206\u5E03\u3001\u6C61\u67D3\u3001\u7D19\u789F\u4F4D\u7F6E\u6216\u5171\u540C\u689D\u4EF6\uFF0C\u8AAA\u660E\u5148\u67E5\u65B9\u6CD5\u6216\u518D\u6E2C\u8A66\u3002", "1\uFF1A\u63D0\u51FA\u76F8\u95DC\u6AA2\u67E5\uFF0C\u4F46\u672A\u9023\u7D50\u7D50\u679C\u6216\u6539\u5584\u7406\u7531\u3002", "0\uFF1A\u7121\u53EF\u8A55\u65B9\u6CD5\u8A55\u4F30\u3002\u4E0D\u8A55\u6ED1\u9F20\u7CBE\u5EA6\u3001\u62D6\u52D5\uFF0F\u9EDE\u64CA\u6578\u3001\u901F\u5EA6\u3001\u7528\u6642\u6216\u5B8C\u6210\u7387\u3002", "conducting"],
+  ["\u63A8\u8AD6\uFF5C\u5E73\u5747\u503C", 1, "\u81EA\u52D5", "\u56DB\u7D44\u5E73\u5747\u503C\u5747\u70BA\u81EA\u5DF1\u7684\u4E09\u500B\u6700\u5F8C\u8B80\u6578\u4E4B\u548C \xF73\uFF1B\u8F38\u5165\u4FDD\u7559 1 \u4F4D\u5C0F\u6578\uFF0C\u5BB9\u5DEE \xB10.1 mm\u3002", "\u6BCF\u7D44\u6B63\u78BA\u5F97 0.25\u3002\u4F9D\u5B78\u751F\u81EA\u5DF1\u7684\u8B80\u6578\uFF0C\u907F\u514D\u91CD\u8907\u6263\u91CF\u5EA6\u932F\u8AA4\u3002", "0\uFF1A\u6C92\u6709\u6B63\u78BA\u5E73\u5747\u503C\uFF0F\u7121\u6709\u6548\u81EA\u8EAB\u8B80\u6578\u3002", "inferring"],
+  ["\u63A8\u8AD6\uFF5C\u6B7B\u4EA1\u53CA\u81E8\u5E8A\u9650\u5236", 1, "\u81EA\u52D5", "\u6C92\u6709\u53EF\u898B\u751F\u9577\u4E0D\u80FD\u8B49\u660E\u5168\u90E8\u6B7B\u4EA1\uFF080.5\uFF09\uFF1B\u6700\u5927\u5708\u4E0D\u80FD\u5224\u5B9A\u6700\u4F73\u81E8\u5E8A\u6CBB\u7642\uFF080.5\uFF09\u3002", "\u6BCF\u500B\u6B63\u78BA\u9078\u9805 0.5\u3002", "\u932F\u8AA4\u6216\u672A\u7B54 0\uFF1B\u672A\u77E5\u6A23\u672C\u4E0D\u4EE5\u5171\u7528\u754C\u7DDA\u5224\u5B9A\u654F\u611F\uFF0F\u6297\u85E5\u3002", "inferring"],
+  ["\u63A8\u8AD6\uFF5C\u5C0D\u7167\u53CA\u91CD\u8907\u8B49\u64DA", 2, "\u6559\u5E2B", "\u4EE5\u6A23\u672C\uFF0F\u5C0D\u7167\u3001\u4E09\u7247\u7368\u7ACB\u74CA\u8102\u677F\u6578\u64DA\u89E3\u91CB\u5047\u8AAA\u652F\u6301\u7A0B\u5EA6\u53CA\u8B8A\u7570\uFF0C\u4E26\u63D0\u51FA\u6709\u754C\u7DDA\u7684\u7D50\u8AD6\u3002", "1\uFF1A\u6709\u76F8\u95DC\u6578\u64DA\u6216\u5224\u65B7\uFF0C\u4F46\u5C0D\u7167\u3001\u91CD\u8907\u6216\u63A8\u8AD6\u754C\u7DDA\u4E0D\u5B8C\u6574\u3002", "0\uFF1A\u7121\u6578\u64DA\u652F\u6301\uFF0F\u6838\u5FC3\u63A8\u8AD6\u932F\u8AA4\u3002\u539F\u59CB\u5047\u8AAA\u672A\u7372\u652F\u6301\u4ECD\u53EF\u5F97\u6EFF\u5206\u3002", "inferring"],
+  ["\u6E9D\u901A\uFF5C\u68D2\u5F62\u5716", 2, "\u81EA\u52D5", "X\u3001Y\u3001Z\u3001C\uFF08\u5C0D\u7167\uFF09\u56DB\u68D2\u8207\u81EA\u5DF1\u7684\u5DF2\u8F38\u5165\u5E73\u5747\u503C\u76F8\u7B26\uFF08\xB10.5 mm\uFF09\uFF1B\u985E\u5225\u4E0D\u9023\u7DDA\u3002", "\u6BCF\u7D44\u6B63\u78BA\u5F97 0.5\uFF1B\u5FC5\u9808\u78BA\u8A8D\u5716\u8868\u3002", "0\uFF1A\u7121\u7B26\u5408\u68D2\u9AD8\uFF1B\u4E0D\u518D\u4EE5\u6A21\u578B\u8B80\u6578\u6263\u5E73\u5747\u503C\uFF0F\u91CF\u5EA6\u932F\u8AA4\u3002", "communicating"],
+  ["\u6E9D\u901A\uFF5C\u66F8\u9762\u8868\u9054", 2, "\u6559\u5E2B", "\u7528\u6E05\u6670\u7684\u6A23\u672C\u540D\u7A31\u3001\u6578\u64DA\u3001\u55AE\u4F4D\u53CA\u6BD4\u8F03\u8A9E\u53E5\u50B3\u9054\u8A2D\u8A08\u3001\u5206\u6790\u53CA\u7D50\u8AD6\u3002", "1\uFF1A\u53EF\u7406\u89E3\uFF0C\u4F46\u7F3A\u5C11\u5FC5\u8981\u6A19\u793A\u6216\u8868\u8FF0\u542B\u7CCA\u3002", "0\uFF1A\u6C92\u6709\u53EF\u8A55\u8868\u9054\u6216\u7121\u6CD5\u7406\u89E3\uFF1B\u8207\u6982\u5FF5\u6B63\u78BA\u6027\u5206\u958B\u8A55\u3002", "communicating"],
+  ["\u65B0\u77E5\u8B58\uFF5C\u6297\u751F\u7D20\u8207\u7D30\u83CC", 2, "\u6559\u5E2B", "\u6B63\u78BA\u8AAA\u660E\u6297\u751F\u7D20\u6291\u5236\uFF0F\u6BBA\u6B7B\u7D30\u83CC\uFF0C\u5C0D\u75C5\u6BD2\u611F\u67D3\u7121\u6548\uFF0C\u4F5C\u7528\u6A5F\u5236\u662F\u88DC\u5145\u77E5\u8B58\u800C\u975E\u672C\u5BE6\u9A57\u76F4\u63A5\u8B49\u660E\u3002", "1\uFF1A\u6B63\u78BA\u63D0\u53CA\u7D30\u83CC\uFF0F\u75C5\u6BD2\u5340\u5225\u6216\u4F5C\u7528\uFF0C\u4F46\u4E0D\u5B8C\u6574\u3002", "0\uFF1A\u6838\u5FC3\u6982\u5FF5\u932F\u8AA4\u6216\u7121\u53EF\u8A55\u5167\u5BB9\u3002", "knowledge"],
+  ["\u65B0\u77E5\u8B58\uFF5C\u7D30\u83CC\u6297\u85E5\u6027", 2, "\u6559\u5E2B", "\u6297\u85E5\u6027\u662F\u7D30\u83CC\u5C0D\u85E5\u7269\u7684\u53CD\u61C9\uFF1B\u539F\u6709\u6297\u85E5\u7D30\u83CC\u8F03\u6613\u5B58\u6D3B\u53CA\u7E41\u6B96\uFF1B\u4E0D\u8AAA\u4EBA\u7684\u8EAB\u9AD4\u7FD2\u6163\u85E5\u7269\uFF0F\u7D30\u83CC\u6709\u76EE\u7684\u9069\u61C9\u3002", "1\uFF1A\u57FA\u672C\u63CF\u8FF0\u6B63\u78BA\uFF0C\u9078\u64C7\uFF0F\u7E41\u6B96\u9023\u7D50\u4E0D\u5B8C\u6574\u3002", "0\uFF1A\u6838\u5FC3\u6982\u5FF5\u932F\u8AA4\u6216\u7121\u53EF\u8A55\u5167\u5BB9\u3002", "knowledge"],
+  ["\u65B0\u77E5\u8B58\uFF5C\u6E05\u6670\u5340\u8207\u91CD\u8907\u9650\u5236", 2, "\u6559\u5E2B", "\u8AAA\u660E\u5C40\u90E8\u53EF\u898B\u751F\u9577\u53D7\u6291\u5236\uFF0C\u4E0D\u8B49\u660E\u5168\u90E8\u6B7B\u4EA1\u6216\u6700\u4F73\u6CBB\u7642\uFF1B\u91CD\u8907\u6AA2\u67E5\u4E00\u81F4\u6027\uFF0C\u4E0D\u4FDD\u8B49\u53EF\u9760\uFF0C\u64F4\u6563\uFF0F\u7D19\u789F\u542B\u91CF\u4EA6\u5F71\u97FF\u3002", "1\uFF1A\u81F3\u5C11\u6B63\u78BA\u8AAA\u660E\u4E00\u9805\u63A8\u8AD6\u9650\u5236\u6216\u91CD\u8907\u50F9\u503C\uFF0C\u4F46\u4E0D\u5B8C\u6574\u3002", "0\uFF1A\u7121\u53EF\u8A55\u5167\u5BB9\uFF0F\u628A 3 \u6B21\u7576\u6210\u53EF\u9760\u4FDD\u8B49\u3002", "knowledge"],
+  ["\u65B0\u77E5\u8B58\uFF5C\u4FEE\u8A02\u539F\u59CB\u89E3\u91CB", 2, "\u6559\u5E2B", "\u6BD4\u8F03\u539F\u59CB\u5047\u8AAA\u53CA\u91CD\u8907\u8A08\u5283\uFF0C\u5F15\u7528\u6A23\u672C\uFF0F\u5C0D\u7167\u548C\u7368\u7ACB\u91CD\u8907\u6578\u64DA\uFF0C\u4EE5\u5B78\u7FD2\u91CD\u9EDE\u4FEE\u8A02\uFF0F\u5B8C\u5584\uFF0C\u4EA4\u4EE3\u4ECD\u4E0D\u80FD\u78BA\u5B9A\u751A\u9EBC\u3002", "1\uFF1A\u6709\u4FEE\u8A02\u6216\u5224\u65B7\uFF0C\u4F46\u7F3A\u5C11\u6578\u64DA\uFF0F\u6982\u5FF5\u9023\u7D50\u3002", "0\uFF1A\u53EA\u6284\u77E5\u8B58\uFF0C\u672A\u5C0D\u7167\u539F\u6709\u60F3\u6CD5\uFF0C\u6216\u7121\u53EF\u8A55\u53CD\u601D\u3002", "knowledge"],
+  ["\u7E3D\u5206\u53CA\u5F85\u8A55\u72C0\u614B", 32, "\u516C\u5F0F", "\u516D\u9805 SPS \u5404 4\uFF1D24\uFF0C\u56DB\u9805\u65B0\u77E5\u8B58\u5404 2\uFF1D8\uFF1B12 \u500B\u5FC5\u8981\u4EBA\u5DE5\u8A55\u5206\u683C\u586B\u5B8C\u4E14\u53CD\u601D\u5DF2\u63D0\u4EA4\uFF0C\u624D\u986F\u793A\u6574\u9AD4\u7E3D\u5206\u3002", "\u4EBA\u5DE5\u683C\u7A7A\u767D\uFF1D\u5F85\u8A55\uFF0C\u586B 0\uFF1D\u5DF2\u8A55\u96F6\u5206\uFF1B\u5206\u6578\u53EA\u4FDD\u5B58\u65BC\u6559\u5E2B\u4FDD\u5B58\u7684 Excel\u3002", "\u4E0D\u628A\u64CD\u4F5C\u6B21\u6578\u3001\u901F\u5EA6\u3001\u6642\u9593\u6216\u5B8C\u6210\u7387\u76F4\u63A5\u63DB\u7B97\u80FD\u529B\u3002\u6B64 rubric \u5F85\u8A66\u6559\u53CA\u8DE8 VL \u6821\u6E96\u3002", "score"]
+];
+var CURRENT_SCORE_COLUMNS = [
+  ...SCORE_COLUMNS.filter((column) => ["observation", "readings", "iv", "dv", "cv", "hypothesis", "repeat", "control", "assumptions", "designQuality", "means"].includes(column.id)),
+  ...MC_QUESTIONS.map((question) => ({ id: question.id, label: `\u5206\u6790\uFF5C\u7B2C ${question.number} \u984C\uFF08\u81EA\u52D5\uFF09`, group: "inferring", max: 1 })),
+  { id: "selectedConclusion", label: "\u7D50\u8AD6\uFF5C\u6A23\u672C\u9078\u64C7\u53CA\u6392\u5E8F\uFF08\u81EA\u52D5\uFF09", group: "communicating", max: 1 },
+  { id: "reflection", label: "\u53CD\u601D\uFF5C\u5BE6\u9A57\u8B49\u64DA\u8207\u6297\u6027\u9078\u64C7\u89E3\u91CB\uFF08\u6559\u5E2B\uFF09", group: "knowledge", max: 2, manual: true },
+  { id: "overall", label: "\u65B0\u7248\u6574\u9AD4\u7E3D\u5206\uFF0823\uFF09", group: "score", max: 23, formula: ["observation", "readings", "iv", "dv", "cv", "hypothesis", "repeat", "control", "assumptions", "designQuality", "means", ...MC_QUESTIONS.map((question) => question.id), "selectedConclusion", "reflection"] },
+  { id: "marking", label: "\u8A55\u5206\u72C0\u614B", group: "score" }
+];
+var CURRENT_RUBRIC_ROWS = [
+  ...RUBRIC_ROWS.filter((row) => ["\u89C0\u5BDF\uFF5C\u521D\u6B65\u89C0\u5BDF", "\u89C0\u5BDF\uFF5C\u76F4\u5F91\u53CA\u7D19\u789F\u5916\u6E05\u6670\u5340", "\u5206\u985E\uFF5C\u81EA\u8B8A\u91CF\uFF0F\u56E0\u8B8A\u91CF\uFF0F\u63A7\u5236\u8B8A\u91CF", "\u8A2D\u8A08\uFF5C\u53EF\u6E2C\u8A66\u5047\u8AAA\u53CA\u7406\u7531", "\u8A2D\u8A08\uFF5C\u539F\u59CB\u91CD\u8907\u5B89\u6392\u7406\u7531", "\u8A2D\u8A08\uFF5C\u5C0D\u7167\u7406\u7531", "\u8A2D\u8A08\uFF5C\u63A2\u7A76\u5047\u8A2D", "\u5BE6\u4F5C\uFF5C\u74CA\u8102\u677F\u8A2D\u8A08\u54C1\u8CEA", "\u63A8\u8AD6\uFF5C\u5E73\u5747\u503C", "\u65B0\u77E5\u8B58\uFF5C\u4FEE\u8A02\u539F\u59CB\u89E3\u91CB"].includes(row[0])).map((row) => row[0] === "\u65B0\u77E5\u8B58\uFF5C\u4FEE\u8A02\u539F\u59CB\u89E3\u91CB" ? ["\u53CD\u601D\uFF5C\u5BE6\u9A57\u8B49\u64DA\u8207\u6297\u6027\u9078\u64C7\u89E3\u91CB", 2, "\u6559\u5E2B", "\u5F15\u7528\u6A23\u672C\u8B80\u6578\u652F\u6301\u6291\u5236\u751F\u9577\uFF1B\u9023\u7D50\u539F\u6709\u6297\u6027\u5DEE\u7570\u3001\u4E0D\u540C\u5B58\u6D3B\u8207\u7E41\u6B96\u6A5F\u6703\u3001\u6297\u6027\u7279\u5FB5\u907A\u50B3\u53CA\u7FA4\u843D\u6BD4\u4F8B\u6539\u8B8A\uFF0C\u89E3\u91CB\u6548\u679C\u6E1B\u5F31\u3002", "1\uFF1A\u6709\u5408\u7406\u5BE6\u9A57\u5224\u65B7\u6216\u9078\u64C7\u4F5C\u7528\u89E3\u91CB\uFF0C\u4F46\u7F3A\u5C11\u8B80\u6578\u6216\u56E0\u679C\u9023\u7D50\u3002", "0\uFF1A\u7121\u76F8\u95DC\u8B49\u64DA\u8207\u5408\u7406\u6982\u5FF5\u89E3\u91CB\uFF0C\u6216\u8A8D\u70BA\u7D30\u83CC\u70BA\u751F\u5B58\u800C\u4E3B\u52D5\u7522\u751F\u6297\u6027\u3002", "knowledge"] : row),
+  ...MC_QUESTIONS.map((question) => [`\u5206\u6790\uFF5C\u7B2C ${question.number} \u984C\uFF1A${question.id}`, 1, "\u81EA\u52D5", `\u53C3\u8003\u9078\u9805\uFF1A${String.fromCharCode(65 + question.options.findIndex(([value]) => value === question.correct))}\u3002`, "\u672C\u984C\u4E0D\u8A2D\u90E8\u5206\u5206\u3002", "\u932F\u9078\u6216\u672A\u7B54 0\u3002", "inferring"]),
+  ["\u7D50\u8AD6\uFF5C\u6A23\u672C\u9078\u64C7\u53CA\u6392\u5E8F", 1, "\u81EA\u52D5", "\u6709\u6548\u6A23\u672C\u6309\u6A21\u578B\u5224\u65B7\uFF08X\u3001Z\uFF09\uFF0C\u6B63\u78BA\u5F97 0.5\uFF1B\u6392\u5E8F\u6309\u5B78\u751F\u8B80\u6578\u8A08\u7B97\u7684\u5E73\u5747\u503C\u5224\u65B7\uFF0C\u6B63\u78BA\u5F97 0.5\uFF0C\u672A\u4F7F\u7528\u7684\u4F4D\u7F6E\u5FC5\u9808\u9078\u4E0D\u9069\u7528\u3002", "0.5\uFF1A\u6A23\u672C\u9078\u64C7\u6216\u6392\u5E8F\u5176\u4E2D\u4E00\u9805\u6B63\u78BA\u3002", "0\uFF1A\u5169\u9805\u5747\u932F\u6216\u8CC7\u6599\u4E0D\u8DB3\uFF1B\u76F8\u540C\u5E73\u5747\u503C\u63A5\u53D7\u4EFB\u4E00\u5148\u5F8C\u6B21\u5E8F\uFF0C\u4E0D\u91CD\u8907\u6263\u91CF\u5EA6\u8AA4\u5DEE\u3002", "communicating"],
+  ["\u65B0\u7248\u7E3D\u5206\u53CA\u5F85\u8A55\u72C0\u614B", 23, "\u516C\u5F0F", "\u6CBF\u7528\u8A2D\u8A08\u53CA\u91CF\u5EA6\u6E96\u5247\uFF1B\u65B0\u589E\u4E94\u984C\u5404 1 \u5206\u3001\u9078\u586B\u7D50\u8AD6 1 \u5206\u3001\u53CD\u601D 2 \u5206\u3002\u516D\u500B\u4EBA\u5DE5\u683C\u586B\u5B8C\u4E14\u53CD\u601D\u5DF2\u63D0\u4EA4\u624D\u986F\u793A\u7E3D\u5206\u3002", "\u522A\u9664\u5716\u8868\u53CA\u820A\u5206\u6790\u984C\u7684\u8A55\u5206\uFF1B\u65B0\u7248\u8207\u820A\u7248\u5206\u958B\uFF0C\u4E0D\u76F4\u63A5\u6BD4\u8F03\u5169\u7248\u7E3D\u5206\u3002", "\u6B64\u6E96\u5247\u70BA\u8A66\u6559\u8349\u6848\uFF0C\u9700\u914D\u5408\u984C\u76EE\u6539\u52D5\u6821\u6E96\uFF1B\u4E0D\u628A\u64CD\u4F5C\u901F\u5EA6\u3001\u6B21\u6578\u6216\u5B8C\u6210\u7387\u63DB\u7B97\u80FD\u529B\u3002", "score"]
+];
+var REFLECTION_CRITERIA = [
+  ["\u6A23\u672C\u9078\u64C7\u53CA\u8B80\u6578\u8B49\u64DA", 2, "2\uFF1A\u9078\u51FA\u672C\u6B21\u6709\u6291\u5236\u4F5C\u7528\u7684\u6A23\u672C\uFF0C\u5F15\u7528\u5408\u7406\u8B80\u6578\u652F\u6301\u5224\u65B7\uFF1B1\uFF1A\u5224\u65B7\u6216\u8B80\u6578\u652F\u6301\u5176\u4E2D\u4E00\u9805\u6070\u7576\uFF1B0\uFF1A\u6C92\u6709\u6070\u7576\u652F\u6301\u3002"],
+  ["\u539F\u6709\u6297\u6027\u5DEE\u7570\u8207\u9078\u64C7", 2, "2\uFF1A\u7FA4\u9AD4\u539F\u6709\u5C11\u91CF\u6297\u6027\u5DEE\u7570\uFF0C\u654F\u611F\u8005\u53D7\u6291\u5236\u800C\u6297\u6027\u8005\u8F03\u6613\u5B58\u6D3B\uFF1B1\uFF1A\u53EA\u9023\u7D50\u5176\u4E2D\u4E00\u9805\uFF1B0\uFF1A\u76EE\u7684\u6027\u7522\u751F\u6307\u5B9A\u6297\u6027\u6216\u7121\u76F8\u95DC\u89E3\u91CB\u3002"],
+  ["\u7E41\u6B96\u8207\u907A\u50B3", 2, "2\uFF1A\u5B58\u6D3B\u6297\u6027\u8005\u7E41\u6B96\u4E26\u628A\u6297\u6027\u7279\u5FB5\u50B3\u4E88\u5F8C\u4EE3\uFF1B1\uFF1A\u53EA\u89E3\u91CB\u5176\u4E2D\u4E00\u9805\uFF1B0\uFF1A\u7121\u76F8\u95DC\u56E0\u679C\u3002"],
+  ["\u6BD4\u4F8B\u53CA\u6548\u679C\u6539\u8B8A", 2, "2\uFF1A\u6297\u6027\u8005\u6BD4\u4F8B\u53EF\u80FD\u4E0A\u5347\uFF0C\u4F7F\u8A72\u85E5\u6548\u679C\u53EF\u80FD\u4E0B\u964D\uFF1B1\uFF1A\u53EA\u89E3\u91CB\u5176\u4E2D\u4E00\u9805\uFF1B0\uFF1A\u7121\u76F8\u95DC\u56E0\u679C\u3002"]
+];
+var V3_SCORE_COLUMNS = CURRENT_SCORE_COLUMNS.map((c) => c.id === "reflection" ? { ...c, max: 8, label: "\u6574\u5408\u53CD\u601D\uFF5C\u6A23\u672C\u8B49\u64DA\u8207\u6297\u6027\u9078\u64C7\uFF08\u6559\u5E2B\uFF09" } : c.id === "overall" ? { ...c, max: 29, label: "R3 \u6574\u9AD4\u7E3D\u5206\uFF0829\uFF09" } : { ...c });
+var V3_RUBRIC_ROWS = CURRENT_RUBRIC_ROWS.map((row) => row[0].startsWith("\u53CD\u601D\uFF5C") ? ["\u6574\u5408\u53CD\u601D\uFF5C\u6A23\u672C\u8B49\u64DA\u8207\u6297\u6027\u9078\u64C7", 8, "\u6559\u5E2B", REFLECTION_CRITERIA.map((c) => c[0] + "\uFF1A" + c[2]).join("\uFF1B"), "\u56DB\u500B\u4E92\u4E0D\u91CD\u8907\u7BC4\u7587\u54040\u20132\u6574\u6578\uFF0C\u4F9D\u79D1\u5B78\u6982\u5FF5\u53CA\u56E0\u679C\u8A55\u5206\uFF0C\u4E0D\u6578\u95DC\u9375\u5B57\u3002", "\u7F3A\u7B540\uFF1B\u4E0D\u8981\u6C42\u4FEE\u8A02\u5047\u8AAA\u6216\u53E6\u5217\u9650\u5236\u3002", "knowledge"] : row[0] === "\u65B0\u7248\u7E3D\u5206\u53CA\u5F85\u8A55\u72C0\u614B" ? ["R3\u7E3D\u5206\u53CA\u5F85\u8A55\u72C0\u614B", 29, "\u516C\u5F0F", "\u5176\u991821\u5206\u4E0D\u8B8A\uFF0C\u53CD\u601D8\u5206\u3002\u516D\u500B\u4EBA\u5DE5\u6B04\u53CA\u53CD\u601D\u63D0\u4EA4\u9598\u9580\uFF1B\u4EBA\u5DE5\u5206\u50C5\u63A5\u53D7\u7BC4\u570D\u5167\u6574\u6578\u3002", "\u7A7A\u767D\u5F85\u8A55\uFF1B0\u662F\u5DF2\u8A55\u96F6\u5206\uFF1B\u4E0D\u9069\u7528\u9805\u76EE\u4E0D\u5217\u5165\u9598\u9580\u3002", "\u7121\u6548\u8CBC\u5165\u4E0D\u986F\u793A\u7E3D\u5206\uFF1B\u9EDE\u64CA\u3001\u901F\u5EA6\u3001\u6B21\u6578\u53CA\u5B8C\u6210\u7387\u4E0D\u662F\u80FD\u529B\u5206\u3002", "score"] : row.map((v) => typeof v === "string" ? v.replace("0.5\uFF1A", "\u820A\u7248\u534A\u5206\u4E0D\u9069\u7528\u65BCR3\uFF1B\u4EE50\u62161\u8A55\uFF1A") : v));
+var V4_REFLECTION_CRITERIA = [
+  ["\u6A23\u672C\u9078\u64C7\u8207\u5224\u65B7", 2, "2\uFF1A\u9078\u51FA\u672C\u6B21\u80FD\u6291\u5236\u751F\u9577\u7684\u6A23\u672C\uFF1B1\uFF1A\u6291\u5236\u751F\u9577\u7684\u5224\u65B7\u6070\u7576\u4F46\u6A23\u672C\u6307\u7A31\u4E0D\u6E05\u695A\uFF1B0\uFF1A\u672A\u6709\u6070\u7576\u6A23\u672C\u5224\u65B7\u3002\u4E0D\u8981\u6C42\u5F15\u7528\u8B80\u6578\u6216\u6578\u64DA\u3002"],
+  ...REFLECTION_CRITERIA.slice(1)
+];
+var V4_SCORE_COLUMNS = V3_SCORE_COLUMNS.map((c) => c.id === "reflection" ? { ...c, label: "\u6574\u5408\u53CD\u601D\uFF5C\u6A23\u672C\u5224\u65B7\u8207\u6297\u6027\u9078\u64C7\uFF08\u6559\u5E2B\uFF09" } : c.id === "overall" ? { ...c, label: "R4 \u6574\u9AD4\u7E3D\u5206\uFF0829\uFF09" } : { ...c });
+var V4_RUBRIC_ROWS = V3_RUBRIC_ROWS.map((row) => row[0].startsWith("\u6574\u5408\u53CD\u601D\uFF5C") ? ["\u6574\u5408\u53CD\u601D\uFF5C\u6A23\u672C\u5224\u65B7\u8207\u6297\u6027\u9078\u64C7", 8, "\u6559\u5E2B", V4_REFLECTION_CRITERIA.map((c) => c[0] + "\uFF1A" + c[2]).join("\uFF1B"), "\u56DB\u500B\u4E92\u4E0D\u91CD\u8907\u7BC4\u7587\u54040\u20132\u6574\u6578\uFF0C\u4F9D\u79D1\u5B78\u6982\u5FF5\u53CA\u56E0\u679C\u8A55\u5206\uFF0C\u4E0D\u6578\u95DC\u9375\u5B57\u3002", "\u7F3A\u7B540\uFF1B\u4E0D\u8981\u6C42\u5F15\u7528\u8B80\u6578\u3001\u4FEE\u8A02\u5047\u8AAA\u6216\u53E6\u5217\u9650\u5236\u3002", "knowledge"] : row.map((v) => typeof v === "string" ? v.replaceAll("R3", "R4") : v));
+var scoreColumnsFor = (record) => !currentAnalysis(record) ? SCORE_COLUMNS : record.rubricVersion === 4 ? V4_SCORE_COLUMNS : record.rubricVersion === 3 ? V3_SCORE_COLUMNS : CURRENT_SCORE_COLUMNS;
+var rubricRowsFor = (record) => !currentAnalysis(record) ? RUBRIC_ROWS : record.rubricVersion === 4 ? V4_RUBRIC_ROWS : record.rubricVersion === 3 ? V3_RUBRIC_ROWS : CURRENT_RUBRIC_ROWS;
+var assessmentLabel = (record) => !currentAnalysis(record) ? "\u6B77\u53F232\u5206" : record.rubricVersion === 4 ? "R4\uFF0F29\u5206\uFF08\u53CD\u601D\u4E0D\u8981\u6C42\u5F15\u7528\u6578\u64DA\uFF09" : record.rubricVersion === 3 ? "R3\uFF0F29\u5206" : "R2\uFF0F23\u5206";
 
 // english-glossary.js
 var entries = [
@@ -23769,7 +24082,7 @@ var historyCaptionKey = HISTORY_PHOTO_URL ? "historyCaption" : "historyIllustrat
 function historyFigureMarkup() {
   if (HISTORY_PHOTO_URL) {
     const leaders = [["mouldLabel", "M72 28H96L192 145"], ["clearAreaTerm", "M295 28H337L265 165"], ["colonies", "M75 459H99L185.4 402.2"]];
-    const paths = leaders.map(([label, d]) => `<path data-history-leader="${label}" d="${d}"/>`).join("");
+    const paths = leaders.map(([label2, d]) => `<path data-history-leader="${label2}" d="${d}"/>`).join("");
     return `<svg viewBox="0 0 440 536" role="img" data-history-labels data-i18n-aria="historyPhotoAlt">
       <image href="${HISTORY_PHOTO_URL}" x="44" y="90" width="352" height="347" preserveAspectRatio="xMidYMid meet"/>
       <g fill="none" stroke-linejoin="round"><g stroke="#fff" stroke-width="2.8">${paths}</g><g class="history-label-lines" stroke="#15333b" stroke-width="1.2">${paths}</g></g>
@@ -23784,7 +24097,7 @@ function historyFigureMarkup() {
 }
 function layoutHistoryLabels(root = document) {
   for (const svg of root.querySelectorAll("svg[data-history-labels]")) {
-    const label = (key) => svg.querySelector(`[data-i18n="${key}"]`);
+    const label2 = (key) => svg.querySelector(`[data-i18n="${key}"]`);
     const rightEdge = (element) => {
       let width = element.getComputedTextLength();
       if (!width) {
@@ -23795,16 +24108,16 @@ function layoutHistoryLabels(root = document) {
       }
       return Number(element.getAttribute("x")) + width;
     };
-    const clearEnglish = /[A-Za-z]/.test(label("clearAreaTerm").textContent);
+    const clearEnglish = /[A-Za-z]/.test(label2("clearAreaTerm").textContent);
     for (const key of ["clearAreaLine1", "clearAreaLine2"]) {
-      label(key).setAttribute("x", clearEnglish ? "238" : "214");
+      label2(key).setAttribute("x", clearEnglish ? "238" : "214");
     }
     for (const [key, y, targetX, targetY] of [
       ["mouldLabel", 28, 192, 145],
       ["clearAreaTerm", 28, 265, 165],
       ["colonies", 459, 185.4, 402.2]
     ]) {
-      const start = Math.ceil(rightEdge(label(key))) + 7;
+      const start = Math.ceil(rightEdge(label2(key))) + 7;
       const elbow = Math.min(start + (key === "clearAreaTerm" ? 42 : 24), key === "mouldLabel" ? 224 : 426);
       const d = `M${start} ${y}H${elbow}L${targetX} ${targetY}`;
       for (const path of svg.querySelectorAll(`[data-history-leader="${key}"]`)) path.setAttribute("d", d);
@@ -24179,7 +24492,9 @@ var L = {
   low: pair("\u4F4E", "Low"),
   medium: pair("\u4E2D", "Medium"),
   high: pair("\u9AD8", "High"),
-  submit: pair("\u78BA\u8A8D\u905E\u4EA4\u63A2\u7A76", "Submit inquiry"),
+  submit: pair("\u89C0\u770B\u5B78\u7FD2\u91CD\u9EDE\u4EE5\u56DE\u7B54\u53CD\u601D\u984C\u76EE \u2192", "View learning points to answer the reflection question \u2192"),
+  viewLearningForReflection: pair("\u89C0\u770B\u5B78\u7FD2\u91CD\u9EDE\u4EE5", "View learning points to "),
+  answerReflection: pair("\u56DE\u7B54\u53CD\u601D\u984C\u76EE", "answer the reflection question"),
   submitTitle: pair("\u4FDD\u5B58\u4E26\u9396\u5B9A\u672C\u6B21\u63A2\u7A76\uFF1F", "Save and lock this inquiry?"),
   submitNote: pair("\u905E\u4EA4\u5F8C\u63A2\u7A76\u7B54\u6848\u4E0D\u53EF\u4FEE\u6539\uFF1B\u63A5\u7740\u67E5\u770B\u5B78\u7FD2\u91CD\u9EDE\u3001\u63D0\u4EA4\u53CD\u601D\uFF0C\u518D\u5217\u5370\uFF0F\u5132\u5B58 PDF\u3002", "After submission, inquiry answers cannot be edited. Then read the learning points, submit your reflection, and print or save a PDF."),
   cancel: pair("\u8FD4\u56DE\u6AA2\u67E5", "Return to check"),
@@ -24205,6 +24520,18 @@ var L = {
   emailPH: pair("\u4F8B\u5982\uFF1Astudent@school.edu.hk", "e.g. student@school.edu.hk"),
   enter: pair("\u9032\u5165\u5BE6\u9A57\u5BA4 \u2192", "Enter laboratory \u2192"),
   loginNote: pair("\u6BCF\u6B21\u91CD\u65B0\u8F09\u5165\u8FD4\u56DE\u7A7A\u767D\u767B\u5165\u3002\u7B54\u6848\u5148\u5B58\u672C\u6A5F\uFF1B\u53EA\u6709\u6536\u5230\u96F2\u7AEF\u4FDD\u5B58\u78BA\u8A8D\u624D\u986F\u793A\u5DF2\u540C\u6B65\u3002\u6307\u5B9A\u6559\u5E2B\u96FB\u90F5\u53EA\u6703\u958B\u555F\u6559\u5E2B\u4ECB\u9762\uFF0C\u5168\u73ED\u8CC7\u6599\u53E6\u9700\u5BC6\u78BC\u3002", "Reloading returns to a blank login. Answers are saved locally first. \u201CSynced\u201D appears only after a save acknowledgement. The teacher email opens the teacher interface; class records require separate authentication."),
+  teacherLoadPrompt: pair("\u4E0B\u8868\u76EE\u524D\u53EA\u5217\u51FA\u672C\u6A5F\u7D00\u9304\u3002\u9023\u7DDA\u8B80\u53D6\u5F8C\u624D\u986F\u793A\u5168\u73ED\u96F2\u7AEF\u7D00\u9304\u3002", "Only this device\u2019s records are currently shown. Load cloud records to view the class."),
+  teacherCloudLoaded: pair("\u5DF2\u8B80\u53D6\u5168\u73ED\u96F2\u7AEF\u7D00\u9304", "Class cloud records loaded"),
+  student: pair("\u5B78\u751F", "Student"),
+  observationAccuracy: pair("\u89C0\u5BDF\u6E96\u78BA\u5EA6", "Observation accuracy"),
+  totalTime: pair("\u7E3D\u7528\u6642", "Total time"),
+  learningReport: pair("\u5B78\u7FD2\u5831\u544A", "Learning report"),
+  viewRecord: pair("\u67E5\u770B\u7D00\u9304", "View record"),
+  teacherComplete: pair("\u5DF2\u5B8C\u6210", "Completed"),
+  teacherReflection: pair("\u5F85\u63D0\u4EA4\u53CD\u601D", "Reflection pending"),
+  teacherPhase: pair("\u968E\u6BB5", "Phase"),
+  teacherAccuracyHint: pair("\u6B63\u78BA\u9805\u6578\uFF0F\u5DF2\u78BA\u8A8D\u9805\u6578\u3002\u5168\u4EFD\u6700\u591A12\u9805\uFF1B\u6BCF\u9805\u9808\u6B63\u78BA\u5224\u8B80\u6E05\u6670\u5340\u6709\u7121\u53CA\u7E3D\u76F4\u5F91\uFF08\u6709\u5340\u5BB9\u5DEE\xB11 mm\uFF0C\u7121\u5340\u9808\u8A180 mm\uFF09\u3002", "Correct / confirmed readings, up to 12 in a complete inquiry. Each item checks zone presence and total diameter (\xB11 mm for a visible zone; exactly 0 mm when absent)."),
+  teacherTimeHint: pair("\u5404\u968E\u6BB5\u5DF2\u4FDD\u5B58\u7684\u6709\u6548\u7528\u6642\u3002", "Saved active time across the inquiry phases."),
   account: pair("\u5207\u63DB\u5E33\u6236", "Switch account"),
   teacher: pair("\u6559\u5E2B\u5100\u8868\u677F", "Teacher dashboard"),
   teacherIntro: pair("\u96F2\u7AEF\u5168\u73ED\u7D00\u9304\u5FC5\u9808\u901A\u904E\u6559\u5E2B\u5BC6\u78BC\u9A57\u8B49\uFF1B\u672C\u6A5F\u7D00\u9304\u53EA\u4EE3\u8868\u672C\u88DD\u7F6E\u3002", "Cloud class records require teacher password authentication. Local records represent this device only."),
@@ -24272,6 +24599,48 @@ function translate(root = document) {
   layoutHistoryLabels(root);
 }
 
+// teacher-dashboard.js
+var esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+var label = (key, language2) => language2 === "en" ? glossEnglish(L[key][1]) : L[key][0];
+function observationAccuracy(record) {
+  let correct = 0, total = 0;
+  for (const plate of record.plates || []) for (const sample of SAMPLES) {
+    const reading = record.measurements?.[plate.id]?.[sample];
+    if (!reading?.confirmedAt || finiteNumber(plate.result?.[sample]) === null) continue;
+    total++;
+    if (readingCheck(record, plate, sample, reading) === true) correct++;
+  }
+  return { correct, total };
+}
+function activeDuration(record, language2 = "zh") {
+  const seconds = Math.round(Object.values(record.timing || {}).reduce((sum, value) => {
+    const n = finiteNumber(value);
+    return sum + (n !== null && n >= 0 ? n : 0);
+  }, 0));
+  const minutes = Math.floor(seconds / 60), remainder = seconds % 60;
+  return language2 === "en" ? `${minutes} min ${remainder} sec` : `${minutes} \u5206 ${remainder} \u79D2`;
+}
+function updatedTime(value, language2 = "zh") {
+  if (!value) return "\u2014";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "\u2014";
+  return new Intl.DateTimeFormat(language2 === "en" ? "en-GB" : "zh-Hant-HK", { timeZone: "Asia/Hong_Kong", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }).format(date);
+}
+function teacherRowsMarkup(records, language2 = "zh") {
+  const tr2 = (key) => label(key, language2);
+  if (!records.length) return `<tr><td colspan="7">${esc(tr2("emptyRecords"))}</td></tr>`;
+  return records.map((record) => {
+    const profile = record.profile || {}, accuracy = observationAccuracy(record);
+    const status = record.reflectionSubmittedAt ? "complete" : record.submittedAt ? "reflection" : "in-progress";
+    const phase = Number.isInteger(record.phase) && record.phase >= 1 && record.phase <= 4 ? record.phase : 1;
+    const progress = record.reflectionSubmittedAt ? tr2("teacherComplete") : record.submittedAt ? tr2("teacherReflection") : `${tr2("teacherPhase")} ${phase}`;
+    return `<tr><td><strong>${esc(profile.name || "\u2014")}</strong><small>${esc(profile.email || "\u2014")}</small></td><td>${esc(profile.className || profile.classInfo || "\u2014")}</td><td><span class="teacher-progress ${status}">${esc(progress)}</span></td><td class="teacher-accuracy">${accuracy.correct} / ${accuracy.total}</td><td class="teacher-duration">${esc(activeDuration(record, language2))}</td><td class="teacher-updated">${esc(updatedTime(record.savedAt, language2))}</td><td><button class="secondary teacher-view" data-view="${esc(record.id)}" aria-label="${esc(tr2("viewRecord") + " " + (profile.name || ""))}" title="${esc(tr2("recordId") + ": " + record.id)}">${esc(tr2("viewRecord"))}</button></td></tr>`;
+  }).join("");
+}
+
+// paperwork/fingerprint.js
+var PAPER_FINGERPRINT = "a8f7ee24d928e969f2bebecd5b6fa8415693cfe23fa3da67f35c57c8c26a6920";
+
 // inquiry-content.js
 var VARIABLE_OPTIONS = [["disc", "vDisc"], ["sample", "vSample"], ["medium", "vMedium"], ["zone", "vZone"], ["strain", "vStrain"], ["distribution", "vDistribution"], ["preparation", "vPreparation"]];
 var ASSUMPTION_OPTIONS = [["distribution", "assumptionDistribution"], ["sterile", "assumptionSterile"], ["sameConditions", "assumptionSame"], ["death", "assumptionDeath"]];
@@ -24286,332 +24655,14 @@ var EQUIPMENT_ART = [
   ["equipmentTweezers", 4, '<g transform="rotate(212 50 50)"><image href="assets/lab-forceps-cartoon.png" x="30" y="2" width="40" height="96"/></g>'],
   ["equipmentAlcohol", 1, '<path d="M24 16h53l-5 7v60H28V16" fill="#f4f8f3" stroke="#7faaa0" stroke-width="3"/><path d="M30 53h40v28H30Z" fill="#adc7ad"/><path data-liquid-surface d="M30 53H70" stroke="#36534b" stroke-width="2"/><path d="M35 24v47M63 32h7M63 45h7M63 65h7" fill="none" stroke="#7faaa0" stroke-width="2"/>'],
   ["equipmentLamp", 1, '<path d="M49 8c-13 17-13 25 1 29 12-5 13-15-1-29Z" fill="#e7b36b"/><path d="M46 35h8v14h-8Z" fill="#24594e"/><path d="M33 48h34l12 31c3 9-11 14-29 14S17 88 21 79Z" fill="#e4eee5" stroke="#7faaa0" stroke-width="3"/><path d="M27 72h46l4 12H23Z" fill="#adc7ad"/><path data-liquid-surface d="M27 72H73" stroke="#36534b" stroke-width="2"/>'],
-  ["equipmentDiscs", 3, '<g fill="#fff" stroke="#7faaa0">' + [[28, 30, "X"], [70, 30, "Y"], [28, 72, "Z"], [70, 72, "C"]].map(([x, y, label]) => `<circle cx="${x}" cy="${y}" r="17"/><text x="${x}" y="${y + 4}" text-anchor="middle" fill="#15333b" stroke="none" font-size="14">${label}</text>`).join("") + "</g>", "equipmentDiscsNote"],
+  ["equipmentDiscs", 3, '<g fill="#fff" stroke="#7faaa0">' + [[28, 30, "X"], [70, 30, "Y"], [28, 72, "Z"], [70, 72, "C"]].map(([x, y, label2]) => `<circle cx="${x}" cy="${y}" r="17"/><text x="${x}" y="${y + 4}" text-anchor="middle" fill="#15333b" stroke="none" font-size="14">${label2}</text>`).join("") + "</g>", "equipmentDiscsNote"],
   ["equipmentIncubator", 1, '<rect x="16" y="14" width="68" height="74" rx="5" fill="#e5ede8" stroke="#7faaa0" stroke-width="3"/><rect x="24" y="24" width="46" height="52" rx="2" fill="#c9dcd4"/><path d="M29 43h35M29 62h35" stroke="#7faaa0"/><path d="M77 43v19" stroke="#087b78" stroke-width="4"/>'],
   ["equipmentRuler", 1, '<rect x="9" y="35" width="82" height="29" rx="3" fill="#f6e8ba" stroke="#c8b582"/>' + Array.from({ length: 16 }, (_, i) => `<path d="M${12 + i * 5} 35v${i % 5 === 0 ? 14 : 7}" stroke="#927d4a"/>`).join("")]
 ];
 
-// analysis.js
-var ANALYSIS_VERSION = 2;
-var MC_QUESTIONS = [
-  { id: "zoneMeaning", number: 1, key: "zoneMeaning", correct: "inhibition", options: [["death", "zoneDeath"], ["inhibition", "zoneInhibition"], ["resistance", "zoneResistance"], ["viruses", "zoneViruses"]] },
-  { id: "zoneDiameterMeaning", number: 2, key: "zoneDiameterMeaning", correct: "extent", options: [["count", "diameterCount"], ["treatment", "diameterTreatment"], ["extent", "diameterExtent"], ["dose", "diameterDose"]] },
-  { id: "repeatPurpose", number: 4, key: "repeatPurpose", correct: "consistency", options: [["guarantee", "repeatGuarantee"], ["remeasure", "repeatRemeasure"], ["consistency", "repeatConsistency"], ["content", "repeatContent"]] },
-  { id: "repeatVariation", number: 5, key: "repeatVariation", correct: "check", options: [["delete", "variationDelete"], ["maximum", "variationMaximum"], ["average", "variationAverage"], ["check", "variationCheck"]] },
-  { id: "controlPurpose", number: 6, key: "controlPurpose", correct: "baseline", options: [["same", "controlSame"], ["treatment", "controlTreatment"], ["baseline", "controlBaseline"], ["increase", "controlIncrease"]] }
-];
-var EFFECTIVE_OPTIONS = [["X", "predictionX"], ["Y", "predictionY"], ["Z", "predictionZ"], ["X_Y", "predictionXY"], ["X_Z", "predictionXZ"], ["Y_Z", "predictionYZ"], ["all", "effectiveAll"], ["none", "effectiveNone"]];
-var EFFECTIVE_SAMPLE_OPTIONS = [["X", "predictionX"], ["Y", "predictionY"], ["Z", "predictionZ"], ["C", "blank"], ["none", "effectiveNone"]];
-var effectiveSelections = (value) => Array.isArray(value) ? value : value === "all" ? ["X", "Y", "Z"] : value === "none" ? ["none"] : typeof value === "string" ? value.split("_").filter(Boolean) : [];
-var CONCLUSION_FIELDS = ["effectiveSamples", "rank1", "rank2", "rank3", "rank4"];
-var ANALYSIS_FIELDS = [...MC_QUESTIONS.map((question) => question.id), ...CONCLUSION_FIELDS];
-var currentAnalysis = (record) => record.analysisVersion === ANALYSIS_VERSION;
-var analysisChecks = (record) => Object.fromEntries(MC_QUESTIONS.map((question) => [question.id, record.answers?.[question.id] ? record.answers[question.id] === question.correct : null]));
-
-// model.js
-var MODULE_ID = "VL_BIO_ANTIBIOTICS";
-var TEACHER_EMAIL = "tzechingchan0605@gmail.com";
-var KEYS = { records: "vl4.antibiotics.records.v1", current: "vl4.antibiotics.current.v1" };
-var SAMPLES = ["X", "Y", "Z", "C"];
-var DISC_MM = 6;
-var ACTUAL_REPLICATES = 3;
-var PLATE_CENTER = 200;
-var DEFAULT_POSITIONS = { X: { x: 130, y: 130 }, Y: { x: 270, y: 130 }, Z: { x: 130, y: 270 }, C: { x: 270, y: 270 } };
-var GRID = [];
-for (let y = 56; y <= 344; y += 12) for (let x = 56; x <= 344; x += 12) if (Math.hypot(x - 200, y - 200) < 146) GRID.push({ x, y });
-var nowISO = () => (/* @__PURE__ */ new Date()).toISOString();
-var clone = (value) => structuredClone(value);
-var isTeacher = (profile) => profile?.email?.toLowerCase().trim() === TEACHER_EMAIL;
-function freshRecord(profile, demo = false) {
-  return {
-    schemaVersion: 1,
-    analysisVersion: 2,
-    rubricVersion: 4,
-    taskVersion: "VL4-reflection-no-citation-6",
-    conclusionVersion: 2,
-    moduleId: MODULE_ID,
-    id: crypto.randomUUID(),
-    version: 0,
-    profile: clone(profile),
-    demo,
-    createdAt: nowISO(),
-    savedAt: nowISO(),
-    phase: 1,
-    unlocked: 1,
-    submittedAt: null,
-    reflectionSubmittedAt: null,
-    answers: { iv: [], dv: [], cv: [], assumptions: [] },
-    original: null,
-    actualReplicates: 3,
-    experiment: { version: 1, incubator: { temperature: null, hours: null }, incubatedAt: null },
-    plates: Array.from({ length: 3 }, (_, i) => ({
-      id: `plate-${i + 1}`,
-      label: `P${i + 1}`,
-      seed: crypto.getRandomValues(new Uint32Array(1))[0],
-      preparation: { version: 1, orientation: "top", crossMarked: false, quadrantLabels: { NW: "", NE: "", SW: "", SE: "" }, dropperLoaded: false, covered: false, inverted: false, ready: false, forcepsState: "dirty", discInForceps: null, sterilizationCycles: 0 },
-      rotation: 0,
-      coverage: [],
-      discPositions: {},
-      inoculated: false,
-      result: null,
-      completed: false,
-      operations: []
-    })),
-    measurements: {},
-    means: {},
-    graph: { values: {}, confirmedAt: null },
-    design: { image: "", description: "", saved: false },
-    extension: { started: false },
-    events: [],
-    timing: { 1: 0, 2: 0, 3: 0, 4: 0 }
-  };
-}
-function toPlatePoint(point, rotation) {
-  const a = -rotation * Math.PI / 180, x = point.x - 200, y = point.y - 200;
-  return { x: 200 + x * Math.cos(a) - y * Math.sin(a), y: 200 + x * Math.sin(a) + y * Math.cos(a) };
-}
-function addCoverage(plate, point, radius = 25) {
-  const covered = new Set(plate.coverage);
-  GRID.forEach((p, i) => {
-    if (Math.hypot(p.x - point.x, p.y - point.y) <= radius) covered.add(i);
-  });
-  plate.coverage = [...covered].sort((a, b) => a - b);
-  return coverageFraction(plate);
-}
-var coverageFraction = (plate) => plate.coverage.length / GRID.length;
-function generateResult(plate) {
-  if (plate.result) return plate.result;
-  let s = plate.seed >>> 0;
-  const next = () => {
-    s = 1664525 * s + 1013904223 >>> 0;
-    return s / 4294967296;
-  };
-  plate.result = { X: Math.round((17.7 + next() * 1.6) * 10) / 10, Y: 0, Z: Math.round((26 + next() * 2) * 10) / 10, C: 0 };
-  plate.completed = true;
-  return plate.result;
-}
-function clearZoneDiameter(plate, sample) {
-  const raw = plate?.result?.[sample];
-  if (raw === void 0 || raw === null || raw === "" || !Number.isFinite(Number(raw))) return null;
-  return Number(raw) <= DISC_MM ? 0 : Number(raw);
-}
-function validDecimal(value, min = 0, max = 40, precision = 1) {
-  if (value === null || value === void 0 || String(value).trim() === "") return false;
-  if (!/^\d+(\.\d+)?$/.test(String(value).trim())) return false;
-  const n = Number(value), factor = 10 ** precision;
-  return Number.isFinite(n) && n >= min && n <= max && Math.abs(n * factor - Math.round(n * factor)) < 1e-7;
-}
-var validReplicates = (value) => /^\d+$/.test(String(value)) && Number.isSafeInteger(Number(value)) && Number(value) > 0;
-function confirmMeasurement(record, plateId, sample, reading) {
-  if (record.submittedAt) throw Error("locked");
-  if (!["yes", "no"].includes(reading.visible) || !validDecimal(reading.value, 0, 40)) throw Error("invalid measurement");
-  const group = record.measurements[plateId] ??= {};
-  const old = group[sample] ?? {};
-  const confirmed = { value: String(reading.value), visible: reading.visible, note: reading.note || "", at: nowISO() };
-  const revisions = clone(old.revisions || []);
-  if (old.first && JSON.stringify([old.last?.value, old.last?.visible, old.last?.note]) !== JSON.stringify([confirmed.value, confirmed.visible, confirmed.note])) revisions.push({ previous: clone(old.last), next: clone(confirmed) });
-  group[sample] = { ...reading, first: old.first || clone(confirmed), last: clone(confirmed), revisions, confirmedAt: confirmed.at };
-}
-var allMeasurements = (record) => record.plates.every((p) => p.completed && SAMPLES.every((s) => record.measurements[p.id]?.[s]?.confirmedAt));
-function captureOriginal(record) {
-  if (!record.original) record.original = { answers: clone(record.answers), plannedReplicates: Number(record.answers.plannedReplicates), plannedReplicateReason: record.answers.plannedReplicateReason, capturedAt: nowISO(), design: clone(record.design) };
-}
-function canonicalRecord(value) {
-  if (!value || value.moduleId !== MODULE_ID || value.demo || value.role === "teacher" || isTeacher(value.profile) || typeof value.id !== "string" || !/^[A-Za-z0-9_-]{8,120}$/.test(value.id) || !value.profile || typeof value.profile.name !== "string" || typeof value.profile.email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.profile.email) || !Array.isArray(value.plates) || !value.plates.every((p) => p && typeof p.id === "string") || value.schemaVersion !== void 0 && value.schemaVersion !== 1 || value.version !== void 0 && (!Number.isSafeInteger(value.version) || value.version < 0)) return null;
-  const copy = clone(value);
-  if (typeof copy.profile.className !== "string") {
-    if (typeof copy.profile.classInfo !== "string") return null;
-    copy.profile.className = copy.profile.classInfo;
-  }
-  copy.schemaVersion ??= 1;
-  copy.version ??= 1;
-  copy.demo ??= false;
-  return copy;
-}
-
 // reports.js
 var import_exceljs = __toESM(require_exceljs_min(), 1);
-
-// rubric.js
-var TOLERANCES = Object.freeze({ reading: 1, mean: 0.1, graph: 0.5 });
-var SAMPLE_IDS = Object.freeze(["X", "Y", "Z", "C"]);
-var VARIABLE_REFERENCE = Object.freeze({ iv: "sample", dv: "zone", cv: ["disc", "medium", "strain", "distribution", "preparation"] });
-var LEGACY_CV = Object.freeze([...VARIABLE_REFERENCE.cv, "observation"]);
-var controlVariableReference = (record) => record.answers?.cv?.includes("observation") ? LEGACY_CV : VARIABLE_REFERENCE.cv;
-var ASSUMPTION_REFERENCE = Object.freeze(["distribution", "sterile", "sameConditions"]);
-var numeric = (value) => value !== "" && value !== null && value !== void 0 && Number.isFinite(Number(value));
-var finiteNumber = (value) => numeric(value) ? Number(value) : null;
-var roundScore = (value) => Math.round(value * 100) / 100;
-var sameChoices = (actual, expected) => Array.isArray(actual) && actual.length === expected.length && new Set(actual).size === expected.length && expected.every((item) => actual.includes(item));
-function actualReplicates(record) {
-  return (record.plates || []).filter((plate) => plate.result && plate.completed).length;
-}
-function studentMean(record, sample) {
-  const plates = record.plates || [];
-  if (!plates.length) return null;
-  const values = plates.map((plate) => finiteNumber(record.measurements?.[plate.id]?.[sample]?.value));
-  return values.every((value) => value !== null) ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
-}
-function conclusionChecks(record) {
-  const a = record.answers || {}, plates = record.plates || [];
-  const effective = ["X", "Y", "Z"].filter((sample) => plates.some((plate) => clearZoneDiameter(plate, sample) > 0));
-  const choices = effectiveSelections(a.effectiveSamples), selected = choices.includes("none") ? choices.length === 1 ? [] : ["invalid"] : choices;
-  const samples = choices.length ? plates.length > 0 && sameChoices(selected, effective) : null;
-  const ranking = ["rank1", "rank2", "rank3", "rank4"].map((key) => a[key]);
-  const means = Object.fromEntries(effective.map((sample) => [sample, studentMean(record, sample)]));
-  const reference = effective.every((sample) => means[sample] !== null) ? [...effective].sort((x, y) => means[y] - means[x]) : null;
-  let order = null;
-  if (ranking.every(Boolean) && reference) {
-    const ranked = ranking.slice(0, effective.length);
-    order = sameChoices(ranked, effective) && ranking.slice(effective.length).every((value) => value === "na") && ranked.every((sample, index) => index === 0 || means[ranked[index - 1]] + 1e-9 >= means[sample]);
-  }
-  return { samples, order, effective, reference };
-}
-function readingCheck(record, plate, sample, reading) {
-  const value = finiteNumber(reading?.value), reference = clearZoneDiameter(plate, sample);
-  if (value === null || reference === null || !["yes", "no"].includes(reading?.visible)) return null;
-  if (reference === 0) return value === 0 && reading.visible === "no";
-  return Math.abs(value - reference) <= TOLERANCES.reading + 1e-9 && reading.visible === "yes";
-}
-function meanCheck(record, sample) {
-  const value = finiteNumber(record.means?.[sample]), expected = studentMean(record, sample);
-  return value === null || expected === null ? null : Math.abs(value - expected) <= TOLERANCES.mean + 1e-9;
-}
-function graphCheck(record, sample) {
-  const value = finiteNumber(record.graph?.values?.[sample]), expected = finiteNumber(record.means?.[sample]);
-  return value === null || expected === null || !record.graph?.confirmedAt ? null : Math.abs(value - expected) <= TOLERANCES.graph + 1e-9;
-}
-function objectiveChecks(record) {
-  const a = record.answers || {};
-  const variableCheck = (value, expected) => Array.isArray(value) ? value.length ? sameChoices(value, [expected]) : null : value ? value === expected : null;
-  return {
-    ...analysisChecks(record),
-    iv: variableCheck(a.iv, "sample"),
-    dv: variableCheck(a.dv, "zone"),
-    cv: a.cv?.length ? sameChoices(a.cv, controlVariableReference(record)) : null,
-    assumptions: a.assumptions?.length ? sameChoices(a.assumptions, ASSUMPTION_REFERENCE) : null,
-    analysisDeath: a.analysisDeath ? a.analysisDeath === "cannot" : null,
-    analysisClinical: a.analysisClinical ? a.analysisClinical === "cannot" : null,
-    knowledgeBacteria: a.knowledgeBacteria ? a.knowledgeBacteria === "bacteria" : null,
-    knowledgeResistance: a.knowledgeResistance ? a.knowledgeResistance === "bacteria" : null,
-    knowledgeLimits: a.knowledgeLimits ? a.knowledgeLimits === "limited" : null
-  };
-}
-var SCORE_COLUMNS = [
-  { id: "observation", label: "\u89C0\u5BDF\uFF5C\u521D\u6B65\u89C0\u5BDF\uFF08\u6559\u5E2B\uFF09", group: "observing", max: 2, manual: true },
-  { id: "readings", label: "\u89C0\u5BDF\uFF5C\u76F4\u5F91\u53CA\u6709\u7121\u7D19\u789F\u5916\u6E05\u6670\u5340\uFF08\u81EA\u52D5\uFF09", group: "observing", max: 2 },
-  { id: "observing", label: "SPS \u89C0\u5BDF", group: "observing", max: 4, formula: ["observation", "readings"] },
-  { id: "iv", label: "\u5206\u985E\uFF5C\u81EA\u8B8A\u91CF\uFF08\u81EA\u52D5\uFF09", group: "classifying", max: 1 },
-  { id: "dv", label: "\u5206\u985E\uFF5C\u56E0\u8B8A\u91CF\uFF08\u81EA\u52D5\uFF09", group: "classifying", max: 1 },
-  { id: "cv", label: "\u5206\u985E\uFF5C\u63A7\u5236\u8B8A\u91CF\uFF08\u81EA\u52D5\uFF09", group: "classifying", max: 2 },
-  { id: "classifying", label: "SPS \u5206\u985E", group: "classifying", max: 4, formula: ["iv", "dv", "cv"] },
-  { id: "hypothesis", label: "\u8A2D\u8A08\uFF5C\u53EF\u6E2C\u8A66\u5047\u8AAA\u53CA\u7406\u7531\uFF08\u6559\u5E2B\uFF09", group: "designing", max: 1, manual: true },
-  { id: "repeat", label: "\u8A2D\u8A08\uFF5C\u539F\u59CB\u91CD\u8907\u5B89\u6392\u7406\u7531\uFF08\u6559\u5E2B\uFF09", group: "designing", max: 1, manual: true },
-  { id: "control", label: "\u8A2D\u8A08\uFF5C\u5C0D\u7167\u7406\u7531\uFF08\u6559\u5E2B\uFF09", group: "designing", max: 1, manual: true },
-  { id: "assumptions", label: "\u8A2D\u8A08\uFF5C\u63A2\u7A76\u5047\u8A2D\uFF08\u81EA\u52D5\uFF09", group: "designing", max: 1 },
-  { id: "designing", label: "SPS \u8A2D\u8A08\u63A2\u7A76", group: "designing", max: 4, formula: ["hypothesis", "repeat", "control", "assumptions"] },
-  { id: "designQuality", label: "\u5BE6\u4F5C\uFF5C\u74CA\u8102\u677F\u8A2D\u8A08\u54C1\u8CEA\uFF08\u6559\u5E2B\uFF09", group: "conducting", max: 2, manual: true },
-  { id: "methodEvaluation", label: "\u5BE6\u4F5C\uFF5C\u6AA2\u67E5\u53CA\u6539\u5584\u65B9\u6CD5\uFF08\u6559\u5E2B\uFF09", group: "conducting", max: 2, manual: true },
-  { id: "conducting", label: "SPS \u9032\u884C\u5BE6\u9A57", group: "conducting", max: 4, formula: ["designQuality", "methodEvaluation"] },
-  { id: "means", label: "\u63A8\u8AD6\uFF5C\u4F9D\u81EA\u5DF1\u7684\u8B80\u6578\u8A08\u7B97\u5E73\u5747\u503C\uFF08\u81EA\u52D5\uFF09", group: "inferring", max: 1 },
-  { id: "deathLimit", label: "\u63A8\u8AD6\uFF5C\u4E0D\u80FD\u8B49\u660E\u5168\u90E8\u6B7B\u4EA1\uFF08\u81EA\u52D5\uFF09", group: "inferring", max: 0.5 },
-  { id: "clinicalLimit", label: "\u63A8\u8AD6\uFF5C\u4E0D\u80FD\u5224\u5B9A\u6700\u4F73\u6CBB\u7642\uFF08\u81EA\u52D5\uFF09", group: "inferring", max: 0.5 },
-  { id: "evidenceAnalysis", label: "\u63A8\u8AD6\uFF5C\u4EE5\u5C0D\u7167\u53CA\u91CD\u8907\u7D50\u679C\u8AD6\u8B49\uFF08\u6559\u5E2B\uFF09", group: "inferring", max: 2, manual: true },
-  { id: "inferring", label: "SPS \u63A8\u8AD6", group: "inferring", max: 4, formula: ["means", "deathLimit", "clinicalLimit", "evidenceAnalysis"] },
-  { id: "graph", label: "\u6E9D\u901A\uFF5C\u68D2\u9AD8\u8207\u81EA\u5DF1\u7684\u5E73\u5747\u503C\uFF08\u81EA\u52D5\uFF09", group: "communicating", max: 2 },
-  { id: "writtenExpression", label: "\u6E9D\u901A\uFF5C\u66F8\u9762\u8868\u9054\uFF08\u6559\u5E2B\uFF09", group: "communicating", max: 2, manual: true },
-  { id: "communicating", label: "SPS \u6E9D\u901A", group: "communicating", max: 4, formula: ["graph", "writtenExpression"] },
-  { id: "sps", label: "SPS \u7E3D\u5206\uFF0824\uFF09", group: "score", max: 24, formula: ["observing", "classifying", "designing", "conducting", "inferring", "communicating"] },
-  { id: "knowledgeBacteria", label: "\u65B0\u77E5\u8B58\uFF5C\u6297\u751F\u7D20\u8207\u7D30\u83CC\u611F\u67D3\uFF08\u6559\u5E2B\uFF09", group: "knowledge", max: 2, manual: true },
-  { id: "knowledgeResistance", label: "\u65B0\u77E5\u8B58\uFF5C\u7D30\u83CC\u6297\u85E5\u6027\uFF08\u6559\u5E2B\uFF09", group: "knowledge", max: 2, manual: true },
-  { id: "knowledgeLimits", label: "\u65B0\u77E5\u8B58\uFF5C\u6E05\u6670\u5340\u53CA\u91CD\u8907\u7684\u9650\u5236\uFF08\u6559\u5E2B\uFF09", group: "knowledge", max: 2, manual: true },
-  { id: "knowledgeRevision", label: "\u65B0\u77E5\u8B58\uFF5C\u4EE5\u8B49\u64DA\u4FEE\u8A02\u539F\u59CB\u89E3\u91CB\uFF08\u6559\u5E2B\uFF09", group: "knowledge", max: 2, manual: true },
-  { id: "knowledge", label: "\u65B0\u77E5\u8B58\u7E3D\u5206\uFF088\uFF09", group: "knowledge", max: 8, formula: ["knowledgeBacteria", "knowledgeResistance", "knowledgeLimits", "knowledgeRevision"] },
-  { id: "overall", label: "\u6574\u9AD4\u7E3D\u5206\uFF0832\uFF09", group: "score", max: 32, formula: ["sps", "knowledge"] },
-  { id: "marking", label: "\u8A55\u5206\u72C0\u614B", group: "score" }
-];
-function automaticScores(record) {
-  const checks = objectiveChecks(record), a = record.answers || {};
-  const plates = record.plates || [];
-  const accurate = plates.flatMap((plate) => SAMPLE_IDS.map((sample) => readingCheck(record, plate, sample, record.measurements?.[plate.id]?.[sample]))).filter((check) => check === true).length;
-  const cv = Array.isArray(a.cv) ? a.cv : [], cvReference = controlVariableReference(record);
-  const validCV = cv.every((value) => cvReference.includes(value)) && new Set(cv).size === cv.length;
-  const scores = {
-    readings: roundScore(Math.min(12, accurate) / 12 * 2),
-    iv: checks.iv ? 1 : 0,
-    dv: checks.dv ? 1 : 0,
-    cv: validCV ? roundScore(cvReference.filter((value) => cv.includes(value)).length / cvReference.length * 2) : 0,
-    assumptions: checks.assumptions ? 1 : 0,
-    means: SAMPLE_IDS.filter((sample) => meanCheck(record, sample) === true).length / 4,
-    deathLimit: checks.analysisDeath ? 0.5 : 0,
-    clinicalLimit: checks.analysisClinical ? 0.5 : 0,
-    graph: SAMPLE_IDS.filter((sample) => graphCheck(record, sample) === true).length / 2
-  };
-  if (currentAnalysis(record)) {
-    const conclusion = conclusionChecks(record);
-    scores.selectedConclusion = (conclusion.samples === true ? 0.5 : 0) + (conclusion.order === true ? 0.5 : 0);
-    delete scores.deathLimit;
-    delete scores.clinicalLimit;
-    delete scores.graph;
-    for (const question of MC_QUESTIONS) scores[question.id] = checks[question.id] ? 1 : 0;
-  }
-  return scores;
-}
-var RUBRIC_ROWS = [
-  ["\u89C0\u5BDF\uFF5C\u521D\u6B65\u89C0\u5BDF", 2, "\u6559\u5E2B", "\u6307\u51FA\u9752\u9EF4\u83CC\uFF08\u771F\u83CC\uFF09\u9644\u8FD1\u7684\u53EF\u898B\u7D30\u83CC\u751F\u9577\u8F03\u5C11\uFF0C\u4E26\u5206\u958B\u89C0\u5BDF\u8207\u63A8\u6E2C\u3002", "1\uFF1A\u63CF\u8FF0\u76F8\u95DC\u73FE\u8C61\u4F46\u4F4D\u7F6E\u6216\u89C0\u5BDF\uFF0F\u63A8\u6E2C\u5340\u5206\u4E0D\u5B8C\u6574\u3002", "0\uFF1A\u672A\u63D0\u4F9B\u53EF\u8A55\u7B54\u6848\u3001\u7121\u95DC\u6216\u628A\u6A5F\u5236\u7576\u4F5C\u76F4\u63A5\u89C0\u5BDF\u3002", "observing"],
-  ["\u89C0\u5BDF\uFF5C\u76F4\u5F91\u53CA\u7D19\u789F\u5916\u6E05\u6670\u5340", 2, "\u81EA\u52D5", "12 \u500B\u6700\u5F8C\u8B80\u6578\u5747\u7B26\u5408\u6A21\u578B\u76F4\u5F91 \xB11 mm\uFF0C\u4E26\u6B63\u78BA\u5206\u8FA8\u7D19\u789F\u5916\u6709\uFF0F\u7121\u53EF\u898B\u6E05\u6670\u5340\u3002", "2 \xD7 \u7B26\u5408\u5169\u9805\u689D\u4EF6\u7684\u8B80\u6578\u6578\u76EE \xF7 12\uFF0C\u4FDD\u7559\u5169\u4F4D\u5C0F\u6578\u3002", "0\uFF1A\u6C92\u6709\u7B26\u5408\u5169\u9805\u689D\u4EF6\u7684\u8B80\u6578\u3002\u6C92\u6709\u6E05\u6670\u5340\u6642\uFF0C\u7E3D\u76F4\u5F91\u9808\u8A18 0\uFF0C\u4E26\u9078\u300C\u7121\u300D\u3002", "observing"],
-  ["\u5206\u985E\uFF5C\u81EA\u8B8A\u91CF\uFF0F\u56E0\u8B8A\u91CF\uFF0F\u63A7\u5236\u8B8A\u91CF", 4, "\u81EA\u52D5", "\u7D19\u789F\u6240\u542B\u6A23\u672C\uFF081\uFF09\uFF1B\u662F\u5426\u6709\u6E05\u6670\u5340\u53CA\u7E3D\u76F4\u5F91\uFF081\uFF09\uFF1B\u4E94\u9805\u63A7\u5236\uFF1A\u7D19\u789F\u5927\u5C0F\u3001\u74CA\u8102\u677F\u7684\u6210\u4EFD\u3001\u4F7F\u7528\u7684\u7D30\u83CC\u7A2E\u985E\u3001\u521D\u59CB\u7D30\u83CC\u5206\u5E03\u3001\u5404\u6A23\u672C\u9810\u8A2D\u88FD\u5099\u689D\u4EF6\uFF082\uFF09\u3002", "\u4E94\u9805\u63A7\u5236\u8B8A\u91CF\u6BCF\u9805 2/5\uFF1B\u5168\u9078\u6B63\u78BA\u5F97 2\uFF1B\u6574\u6B04\u4FDD\u7559\u5169\u4F4D\u5C0F\u6578\u3002", "\u9078\u5165\u81EA\uFF0F\u56E0\u8B8A\u91CF\u7B49\u4E0D\u9069\u7576\u63A7\u5236\u9805\uFF0C\u63A7\u5236\u8B8A\u91CF\u6B04 0\uFF1B\u672A\u7B54\u6216\u5206\u985E\u932F\u8AA4 0\u3002", "classifying"],
-  ["\u8A2D\u8A08\uFF5C\u53EF\u6E2C\u8A66\u5047\u8AAA\u53CA\u7406\u7531", 1, "\u6559\u5E2B", "1\uFF1A\u5BE6\u9A57\u524D\u63D0\u51FA\u53EF\u7528\u6A23\u672C\u8207\u8F09\u9AD4\u5C0D\u7167\u6BD4\u8F03\u7684\u9810\u6E2C\uFF0C\u4E26\u7D66\u51FA\u76F8\u95DC\u7406\u7531\u3002", "0.5\uFF1A\u53EF\u6E2C\u8A66\u9810\u6E2C\uFF0C\u4F46\u7406\u7531\u8F03\u8584\u5F31\u6216\u4E0D\u6E05\u695A\u3002", "0\uFF1A\u7121\u53EF\u6E2C\u8A66\u9810\u6E2C\u6216\u7121\u5BE6\u9A57\u524D\u8B49\u64DA\uFF1B\u5408\u7406\u4F46\u4E0D\u88AB\u7D50\u679C\u652F\u6301\u7684\u5047\u8AAA\u4E0D\u56E0\u6B64\u6263\u5206\u3002", "designing"],
-  ["\u8A2D\u8A08\uFF5C\u539F\u59CB\u91CD\u8907\u5B89\u6392\u7406\u7531", 1, "\u6559\u5E2B", "1\uFF1A\u8AAA\u660E\u7368\u7ACB\u91CD\u8907\u53EF\u6AA2\u67E5\u4E00\u81F4\u6027\uFF0F\u8B8A\u7570\uFF0C\u6B21\u6578\u5B89\u6392\u6709\u53EF\u884C\u6027\u7406\u7531\u3002", "0.5\uFF1A\u63D0\u53CA\u53EF\u9760\u6027\u4F46\u7F3A\u5C11\u7368\u7ACB\u6BD4\u8F03\u6216\u5B89\u6392\u7406\u7531\u3002", "0\uFF1A\u53EA\u6709\u6B21\u6578\u6216\u7121\u53EF\u8A55\u7406\u7531\u3002\u4E0D\u4EE5\u9078 3 \u6B21\u3001\u6B21\u6578\u8D8A\u591A\u7D66\u5206\u3002", "designing"],
-  ["\u8A2D\u8A08\uFF5C\u5C0D\u7167\u7406\u7531", 1, "\u6559\u5E2B", "1\uFF1A\u76F8\u540C\u8F09\u9AD4\u4F46\u4E0D\u542B\u6297\u751F\u7D20\u7684\u7D19\u789F\uFF0C\u89E3\u91CB\u6392\u9664\u8F09\u9AD4\uFF0F\u7D19\u789F\u5F71\u97FF\u53CA\u76F8\u540C\u689D\u4EF6\u3002", "0.5\uFF1A\u6709\u6070\u7576C\uFF08\u5C0D\u7167\uFF09\uFF0C\u4F46\u7406\u7531\u6216\u5171\u540C\u689D\u4EF6\u4E0D\u5B8C\u6574\u3002", "0\uFF1A\u7F3A\u4E4F\u9069\u7576\u5C0D\u7167\uFF0C\u6216\u7121\u53EF\u8A55\u7406\u7531\u3002", "designing"],
-  ["\u8A2D\u8A08\uFF5C\u63A2\u7A76\u5047\u8A2D", 1, "\u81EA\u52D5", "\u53EA\u9078\u521D\u59CB\u5206\u5E03\u53EF\u6BD4\u8F03\u3001\u7121\u984D\u5916\u6C61\u67D3\u3001\u76F8\u540C\u6A21\u64EC\u689D\u4EF6\u3002", "\u5168\u7D44\u6B63\u78BA\u624D\u5F97 1\uFF1B\u672C\u9805\u7121\u90E8\u5206\u5206\u3002", "\u932F\u9078\u3001\u6F0F\u9078\u6216\u672A\u7B54\uFF1B\u4E0D\u80FD\u5047\u8A2D\u900F\u660E\u5340\u6240\u6709\u7D30\u83CC\u5FC5\u5B9A\u6B7B\u4EA1\u3002", "designing"],
-  ["\u5BE6\u4F5C\uFF5C\u74CA\u8102\u677F\u8A2D\u8A08\u54C1\u8CEA", 2, "\u6559\u5E2B", "\u6E05\u695A\u6A19\u793A X\u3001Y\u3001Z\u3001\u5C0D\u7167\uFF1B\u7559\u8DB3\u9593\u8DDD\u53CA\u908A\u7DE3\u8DDD\u96E2\uFF1B\u80FD\u53C3\u7167\u5716\uFF0F\u6587\u5B57\u516C\u5E73\u6BD4\u8F03\u3002", "1\uFF1A\u57FA\u672C\u53EF\u884C\u4F46\u7F3A\u5C11\u4E00\u9805\u4E3B\u8981\u5B89\u6392\u3002", "0\uFF1A\u7121\u6CD5\u516C\u5E73\u6BD4\u8F03\uFF0F\u7121\u53EF\u8A55\u8A2D\u8A08\uFF1B\u53EF\u7528\u6587\u5B57\u53D6\u4EE3\u7E6A\u5716\u3002", "conducting"],
-  ["\u5BE6\u4F5C\uFF5C\u6AA2\u67E5\u53CA\u6539\u5584\u65B9\u6CD5", 2, "\u6559\u5E2B", "\u4F9D\u81EA\u5DF1\u7684\u7D50\u679C\u53CA\u64CD\u4F5C\u7D00\u9304\uFF0C\u5408\u7406\u6AA2\u67E5\u5206\u5E03\u3001\u6C61\u67D3\u3001\u7D19\u789F\u4F4D\u7F6E\u6216\u5171\u540C\u689D\u4EF6\uFF0C\u8AAA\u660E\u5148\u67E5\u65B9\u6CD5\u6216\u518D\u6E2C\u8A66\u3002", "1\uFF1A\u63D0\u51FA\u76F8\u95DC\u6AA2\u67E5\uFF0C\u4F46\u672A\u9023\u7D50\u7D50\u679C\u6216\u6539\u5584\u7406\u7531\u3002", "0\uFF1A\u7121\u53EF\u8A55\u65B9\u6CD5\u8A55\u4F30\u3002\u4E0D\u8A55\u6ED1\u9F20\u7CBE\u5EA6\u3001\u62D6\u52D5\uFF0F\u9EDE\u64CA\u6578\u3001\u901F\u5EA6\u3001\u7528\u6642\u6216\u5B8C\u6210\u7387\u3002", "conducting"],
-  ["\u63A8\u8AD6\uFF5C\u5E73\u5747\u503C", 1, "\u81EA\u52D5", "\u56DB\u7D44\u5E73\u5747\u503C\u5747\u70BA\u81EA\u5DF1\u7684\u4E09\u500B\u6700\u5F8C\u8B80\u6578\u4E4B\u548C \xF73\uFF1B\u8F38\u5165\u4FDD\u7559 1 \u4F4D\u5C0F\u6578\uFF0C\u5BB9\u5DEE \xB10.1 mm\u3002", "\u6BCF\u7D44\u6B63\u78BA\u5F97 0.25\u3002\u4F9D\u5B78\u751F\u81EA\u5DF1\u7684\u8B80\u6578\uFF0C\u907F\u514D\u91CD\u8907\u6263\u91CF\u5EA6\u932F\u8AA4\u3002", "0\uFF1A\u6C92\u6709\u6B63\u78BA\u5E73\u5747\u503C\uFF0F\u7121\u6709\u6548\u81EA\u8EAB\u8B80\u6578\u3002", "inferring"],
-  ["\u63A8\u8AD6\uFF5C\u6B7B\u4EA1\u53CA\u81E8\u5E8A\u9650\u5236", 1, "\u81EA\u52D5", "\u6C92\u6709\u53EF\u898B\u751F\u9577\u4E0D\u80FD\u8B49\u660E\u5168\u90E8\u6B7B\u4EA1\uFF080.5\uFF09\uFF1B\u6700\u5927\u5708\u4E0D\u80FD\u5224\u5B9A\u6700\u4F73\u81E8\u5E8A\u6CBB\u7642\uFF080.5\uFF09\u3002", "\u6BCF\u500B\u6B63\u78BA\u9078\u9805 0.5\u3002", "\u932F\u8AA4\u6216\u672A\u7B54 0\uFF1B\u672A\u77E5\u6A23\u672C\u4E0D\u4EE5\u5171\u7528\u754C\u7DDA\u5224\u5B9A\u654F\u611F\uFF0F\u6297\u85E5\u3002", "inferring"],
-  ["\u63A8\u8AD6\uFF5C\u5C0D\u7167\u53CA\u91CD\u8907\u8B49\u64DA", 2, "\u6559\u5E2B", "\u4EE5\u6A23\u672C\uFF0F\u5C0D\u7167\u3001\u4E09\u7247\u7368\u7ACB\u74CA\u8102\u677F\u6578\u64DA\u89E3\u91CB\u5047\u8AAA\u652F\u6301\u7A0B\u5EA6\u53CA\u8B8A\u7570\uFF0C\u4E26\u63D0\u51FA\u6709\u754C\u7DDA\u7684\u7D50\u8AD6\u3002", "1\uFF1A\u6709\u76F8\u95DC\u6578\u64DA\u6216\u5224\u65B7\uFF0C\u4F46\u5C0D\u7167\u3001\u91CD\u8907\u6216\u63A8\u8AD6\u754C\u7DDA\u4E0D\u5B8C\u6574\u3002", "0\uFF1A\u7121\u6578\u64DA\u652F\u6301\uFF0F\u6838\u5FC3\u63A8\u8AD6\u932F\u8AA4\u3002\u539F\u59CB\u5047\u8AAA\u672A\u7372\u652F\u6301\u4ECD\u53EF\u5F97\u6EFF\u5206\u3002", "inferring"],
-  ["\u6E9D\u901A\uFF5C\u68D2\u5F62\u5716", 2, "\u81EA\u52D5", "X\u3001Y\u3001Z\u3001C\uFF08\u5C0D\u7167\uFF09\u56DB\u68D2\u8207\u81EA\u5DF1\u7684\u5DF2\u8F38\u5165\u5E73\u5747\u503C\u76F8\u7B26\uFF08\xB10.5 mm\uFF09\uFF1B\u985E\u5225\u4E0D\u9023\u7DDA\u3002", "\u6BCF\u7D44\u6B63\u78BA\u5F97 0.5\uFF1B\u5FC5\u9808\u78BA\u8A8D\u5716\u8868\u3002", "0\uFF1A\u7121\u7B26\u5408\u68D2\u9AD8\uFF1B\u4E0D\u518D\u4EE5\u6A21\u578B\u8B80\u6578\u6263\u5E73\u5747\u503C\uFF0F\u91CF\u5EA6\u932F\u8AA4\u3002", "communicating"],
-  ["\u6E9D\u901A\uFF5C\u66F8\u9762\u8868\u9054", 2, "\u6559\u5E2B", "\u7528\u6E05\u6670\u7684\u6A23\u672C\u540D\u7A31\u3001\u6578\u64DA\u3001\u55AE\u4F4D\u53CA\u6BD4\u8F03\u8A9E\u53E5\u50B3\u9054\u8A2D\u8A08\u3001\u5206\u6790\u53CA\u7D50\u8AD6\u3002", "1\uFF1A\u53EF\u7406\u89E3\uFF0C\u4F46\u7F3A\u5C11\u5FC5\u8981\u6A19\u793A\u6216\u8868\u8FF0\u542B\u7CCA\u3002", "0\uFF1A\u6C92\u6709\u53EF\u8A55\u8868\u9054\u6216\u7121\u6CD5\u7406\u89E3\uFF1B\u8207\u6982\u5FF5\u6B63\u78BA\u6027\u5206\u958B\u8A55\u3002", "communicating"],
-  ["\u65B0\u77E5\u8B58\uFF5C\u6297\u751F\u7D20\u8207\u7D30\u83CC", 2, "\u6559\u5E2B", "\u6B63\u78BA\u8AAA\u660E\u6297\u751F\u7D20\u6291\u5236\uFF0F\u6BBA\u6B7B\u7D30\u83CC\uFF0C\u5C0D\u75C5\u6BD2\u611F\u67D3\u7121\u6548\uFF0C\u4F5C\u7528\u6A5F\u5236\u662F\u88DC\u5145\u77E5\u8B58\u800C\u975E\u672C\u5BE6\u9A57\u76F4\u63A5\u8B49\u660E\u3002", "1\uFF1A\u6B63\u78BA\u63D0\u53CA\u7D30\u83CC\uFF0F\u75C5\u6BD2\u5340\u5225\u6216\u4F5C\u7528\uFF0C\u4F46\u4E0D\u5B8C\u6574\u3002", "0\uFF1A\u6838\u5FC3\u6982\u5FF5\u932F\u8AA4\u6216\u7121\u53EF\u8A55\u5167\u5BB9\u3002", "knowledge"],
-  ["\u65B0\u77E5\u8B58\uFF5C\u7D30\u83CC\u6297\u85E5\u6027", 2, "\u6559\u5E2B", "\u6297\u85E5\u6027\u662F\u7D30\u83CC\u5C0D\u85E5\u7269\u7684\u53CD\u61C9\uFF1B\u539F\u6709\u6297\u85E5\u7D30\u83CC\u8F03\u6613\u5B58\u6D3B\u53CA\u7E41\u6B96\uFF1B\u4E0D\u8AAA\u4EBA\u7684\u8EAB\u9AD4\u7FD2\u6163\u85E5\u7269\uFF0F\u7D30\u83CC\u6709\u76EE\u7684\u9069\u61C9\u3002", "1\uFF1A\u57FA\u672C\u63CF\u8FF0\u6B63\u78BA\uFF0C\u9078\u64C7\uFF0F\u7E41\u6B96\u9023\u7D50\u4E0D\u5B8C\u6574\u3002", "0\uFF1A\u6838\u5FC3\u6982\u5FF5\u932F\u8AA4\u6216\u7121\u53EF\u8A55\u5167\u5BB9\u3002", "knowledge"],
-  ["\u65B0\u77E5\u8B58\uFF5C\u6E05\u6670\u5340\u8207\u91CD\u8907\u9650\u5236", 2, "\u6559\u5E2B", "\u8AAA\u660E\u5C40\u90E8\u53EF\u898B\u751F\u9577\u53D7\u6291\u5236\uFF0C\u4E0D\u8B49\u660E\u5168\u90E8\u6B7B\u4EA1\u6216\u6700\u4F73\u6CBB\u7642\uFF1B\u91CD\u8907\u6AA2\u67E5\u4E00\u81F4\u6027\uFF0C\u4E0D\u4FDD\u8B49\u53EF\u9760\uFF0C\u64F4\u6563\uFF0F\u7D19\u789F\u542B\u91CF\u4EA6\u5F71\u97FF\u3002", "1\uFF1A\u81F3\u5C11\u6B63\u78BA\u8AAA\u660E\u4E00\u9805\u63A8\u8AD6\u9650\u5236\u6216\u91CD\u8907\u50F9\u503C\uFF0C\u4F46\u4E0D\u5B8C\u6574\u3002", "0\uFF1A\u7121\u53EF\u8A55\u5167\u5BB9\uFF0F\u628A 3 \u6B21\u7576\u6210\u53EF\u9760\u4FDD\u8B49\u3002", "knowledge"],
-  ["\u65B0\u77E5\u8B58\uFF5C\u4FEE\u8A02\u539F\u59CB\u89E3\u91CB", 2, "\u6559\u5E2B", "\u6BD4\u8F03\u539F\u59CB\u5047\u8AAA\u53CA\u91CD\u8907\u8A08\u5283\uFF0C\u5F15\u7528\u6A23\u672C\uFF0F\u5C0D\u7167\u548C\u7368\u7ACB\u91CD\u8907\u6578\u64DA\uFF0C\u4EE5\u5B78\u7FD2\u91CD\u9EDE\u4FEE\u8A02\uFF0F\u5B8C\u5584\uFF0C\u4EA4\u4EE3\u4ECD\u4E0D\u80FD\u78BA\u5B9A\u751A\u9EBC\u3002", "1\uFF1A\u6709\u4FEE\u8A02\u6216\u5224\u65B7\uFF0C\u4F46\u7F3A\u5C11\u6578\u64DA\uFF0F\u6982\u5FF5\u9023\u7D50\u3002", "0\uFF1A\u53EA\u6284\u77E5\u8B58\uFF0C\u672A\u5C0D\u7167\u539F\u6709\u60F3\u6CD5\uFF0C\u6216\u7121\u53EF\u8A55\u53CD\u601D\u3002", "knowledge"],
-  ["\u7E3D\u5206\u53CA\u5F85\u8A55\u72C0\u614B", 32, "\u516C\u5F0F", "\u516D\u9805 SPS \u5404 4\uFF1D24\uFF0C\u56DB\u9805\u65B0\u77E5\u8B58\u5404 2\uFF1D8\uFF1B12 \u500B\u5FC5\u8981\u4EBA\u5DE5\u8A55\u5206\u683C\u586B\u5B8C\u4E14\u53CD\u601D\u5DF2\u63D0\u4EA4\uFF0C\u624D\u986F\u793A\u6574\u9AD4\u7E3D\u5206\u3002", "\u4EBA\u5DE5\u683C\u7A7A\u767D\uFF1D\u5F85\u8A55\uFF0C\u586B 0\uFF1D\u5DF2\u8A55\u96F6\u5206\uFF1B\u5206\u6578\u53EA\u4FDD\u5B58\u65BC\u6559\u5E2B\u4FDD\u5B58\u7684 Excel\u3002", "\u4E0D\u628A\u64CD\u4F5C\u6B21\u6578\u3001\u901F\u5EA6\u3001\u6642\u9593\u6216\u5B8C\u6210\u7387\u76F4\u63A5\u63DB\u7B97\u80FD\u529B\u3002\u6B64 rubric \u5F85\u8A66\u6559\u53CA\u8DE8 VL \u6821\u6E96\u3002", "score"]
-];
-var CURRENT_SCORE_COLUMNS = [
-  ...SCORE_COLUMNS.filter((column) => ["observation", "readings", "iv", "dv", "cv", "hypothesis", "repeat", "control", "assumptions", "designQuality", "means"].includes(column.id)),
-  ...MC_QUESTIONS.map((question) => ({ id: question.id, label: `\u5206\u6790\uFF5C\u7B2C ${question.number} \u984C\uFF08\u81EA\u52D5\uFF09`, group: "inferring", max: 1 })),
-  { id: "selectedConclusion", label: "\u7D50\u8AD6\uFF5C\u6A23\u672C\u9078\u64C7\u53CA\u6392\u5E8F\uFF08\u81EA\u52D5\uFF09", group: "communicating", max: 1 },
-  { id: "reflection", label: "\u53CD\u601D\uFF5C\u5BE6\u9A57\u8B49\u64DA\u8207\u6297\u6027\u9078\u64C7\u89E3\u91CB\uFF08\u6559\u5E2B\uFF09", group: "knowledge", max: 2, manual: true },
-  { id: "overall", label: "\u65B0\u7248\u6574\u9AD4\u7E3D\u5206\uFF0823\uFF09", group: "score", max: 23, formula: ["observation", "readings", "iv", "dv", "cv", "hypothesis", "repeat", "control", "assumptions", "designQuality", "means", ...MC_QUESTIONS.map((question) => question.id), "selectedConclusion", "reflection"] },
-  { id: "marking", label: "\u8A55\u5206\u72C0\u614B", group: "score" }
-];
-var CURRENT_RUBRIC_ROWS = [
-  ...RUBRIC_ROWS.filter((row) => ["\u89C0\u5BDF\uFF5C\u521D\u6B65\u89C0\u5BDF", "\u89C0\u5BDF\uFF5C\u76F4\u5F91\u53CA\u7D19\u789F\u5916\u6E05\u6670\u5340", "\u5206\u985E\uFF5C\u81EA\u8B8A\u91CF\uFF0F\u56E0\u8B8A\u91CF\uFF0F\u63A7\u5236\u8B8A\u91CF", "\u8A2D\u8A08\uFF5C\u53EF\u6E2C\u8A66\u5047\u8AAA\u53CA\u7406\u7531", "\u8A2D\u8A08\uFF5C\u539F\u59CB\u91CD\u8907\u5B89\u6392\u7406\u7531", "\u8A2D\u8A08\uFF5C\u5C0D\u7167\u7406\u7531", "\u8A2D\u8A08\uFF5C\u63A2\u7A76\u5047\u8A2D", "\u5BE6\u4F5C\uFF5C\u74CA\u8102\u677F\u8A2D\u8A08\u54C1\u8CEA", "\u63A8\u8AD6\uFF5C\u5E73\u5747\u503C", "\u65B0\u77E5\u8B58\uFF5C\u4FEE\u8A02\u539F\u59CB\u89E3\u91CB"].includes(row[0])).map((row) => row[0] === "\u65B0\u77E5\u8B58\uFF5C\u4FEE\u8A02\u539F\u59CB\u89E3\u91CB" ? ["\u53CD\u601D\uFF5C\u5BE6\u9A57\u8B49\u64DA\u8207\u6297\u6027\u9078\u64C7\u89E3\u91CB", 2, "\u6559\u5E2B", "\u5F15\u7528\u6A23\u672C\u8B80\u6578\u652F\u6301\u6291\u5236\u751F\u9577\uFF1B\u9023\u7D50\u539F\u6709\u6297\u6027\u5DEE\u7570\u3001\u4E0D\u540C\u5B58\u6D3B\u8207\u7E41\u6B96\u6A5F\u6703\u3001\u6297\u6027\u7279\u5FB5\u907A\u50B3\u53CA\u7FA4\u843D\u6BD4\u4F8B\u6539\u8B8A\uFF0C\u89E3\u91CB\u6548\u679C\u6E1B\u5F31\u3002", "1\uFF1A\u6709\u5408\u7406\u5BE6\u9A57\u5224\u65B7\u6216\u9078\u64C7\u4F5C\u7528\u89E3\u91CB\uFF0C\u4F46\u7F3A\u5C11\u8B80\u6578\u6216\u56E0\u679C\u9023\u7D50\u3002", "0\uFF1A\u7121\u76F8\u95DC\u8B49\u64DA\u8207\u5408\u7406\u6982\u5FF5\u89E3\u91CB\uFF0C\u6216\u8A8D\u70BA\u7D30\u83CC\u70BA\u751F\u5B58\u800C\u4E3B\u52D5\u7522\u751F\u6297\u6027\u3002", "knowledge"] : row),
-  ...MC_QUESTIONS.map((question) => [`\u5206\u6790\uFF5C\u7B2C ${question.number} \u984C\uFF1A${question.id}`, 1, "\u81EA\u52D5", `\u53C3\u8003\u9078\u9805\uFF1A${String.fromCharCode(65 + question.options.findIndex(([value]) => value === question.correct))}\u3002`, "\u672C\u984C\u4E0D\u8A2D\u90E8\u5206\u5206\u3002", "\u932F\u9078\u6216\u672A\u7B54 0\u3002", "inferring"]),
-  ["\u7D50\u8AD6\uFF5C\u6A23\u672C\u9078\u64C7\u53CA\u6392\u5E8F", 1, "\u81EA\u52D5", "\u6709\u6548\u6A23\u672C\u6309\u6A21\u578B\u5224\u65B7\uFF08X\u3001Z\uFF09\uFF0C\u6B63\u78BA\u5F97 0.5\uFF1B\u6392\u5E8F\u6309\u5B78\u751F\u8B80\u6578\u8A08\u7B97\u7684\u5E73\u5747\u503C\u5224\u65B7\uFF0C\u6B63\u78BA\u5F97 0.5\uFF0C\u672A\u4F7F\u7528\u7684\u4F4D\u7F6E\u5FC5\u9808\u9078\u4E0D\u9069\u7528\u3002", "0.5\uFF1A\u6A23\u672C\u9078\u64C7\u6216\u6392\u5E8F\u5176\u4E2D\u4E00\u9805\u6B63\u78BA\u3002", "0\uFF1A\u5169\u9805\u5747\u932F\u6216\u8CC7\u6599\u4E0D\u8DB3\uFF1B\u76F8\u540C\u5E73\u5747\u503C\u63A5\u53D7\u4EFB\u4E00\u5148\u5F8C\u6B21\u5E8F\uFF0C\u4E0D\u91CD\u8907\u6263\u91CF\u5EA6\u8AA4\u5DEE\u3002", "communicating"],
-  ["\u65B0\u7248\u7E3D\u5206\u53CA\u5F85\u8A55\u72C0\u614B", 23, "\u516C\u5F0F", "\u6CBF\u7528\u8A2D\u8A08\u53CA\u91CF\u5EA6\u6E96\u5247\uFF1B\u65B0\u589E\u4E94\u984C\u5404 1 \u5206\u3001\u9078\u586B\u7D50\u8AD6 1 \u5206\u3001\u53CD\u601D 2 \u5206\u3002\u516D\u500B\u4EBA\u5DE5\u683C\u586B\u5B8C\u4E14\u53CD\u601D\u5DF2\u63D0\u4EA4\u624D\u986F\u793A\u7E3D\u5206\u3002", "\u522A\u9664\u5716\u8868\u53CA\u820A\u5206\u6790\u984C\u7684\u8A55\u5206\uFF1B\u65B0\u7248\u8207\u820A\u7248\u5206\u958B\uFF0C\u4E0D\u76F4\u63A5\u6BD4\u8F03\u5169\u7248\u7E3D\u5206\u3002", "\u6B64\u6E96\u5247\u70BA\u8A66\u6559\u8349\u6848\uFF0C\u9700\u914D\u5408\u984C\u76EE\u6539\u52D5\u6821\u6E96\uFF1B\u4E0D\u628A\u64CD\u4F5C\u901F\u5EA6\u3001\u6B21\u6578\u6216\u5B8C\u6210\u7387\u63DB\u7B97\u80FD\u529B\u3002", "score"]
-];
-var REFLECTION_CRITERIA = [
-  ["\u6A23\u672C\u9078\u64C7\u53CA\u8B80\u6578\u8B49\u64DA", 2, "2\uFF1A\u9078\u51FA\u672C\u6B21\u6709\u6291\u5236\u4F5C\u7528\u7684\u6A23\u672C\uFF0C\u5F15\u7528\u5408\u7406\u8B80\u6578\u652F\u6301\u5224\u65B7\uFF1B1\uFF1A\u5224\u65B7\u6216\u8B80\u6578\u652F\u6301\u5176\u4E2D\u4E00\u9805\u6070\u7576\uFF1B0\uFF1A\u6C92\u6709\u6070\u7576\u652F\u6301\u3002"],
-  ["\u539F\u6709\u6297\u6027\u5DEE\u7570\u8207\u9078\u64C7", 2, "2\uFF1A\u7FA4\u9AD4\u539F\u6709\u5C11\u91CF\u6297\u6027\u5DEE\u7570\uFF0C\u654F\u611F\u8005\u53D7\u6291\u5236\u800C\u6297\u6027\u8005\u8F03\u6613\u5B58\u6D3B\uFF1B1\uFF1A\u53EA\u9023\u7D50\u5176\u4E2D\u4E00\u9805\uFF1B0\uFF1A\u76EE\u7684\u6027\u7522\u751F\u6307\u5B9A\u6297\u6027\u6216\u7121\u76F8\u95DC\u89E3\u91CB\u3002"],
-  ["\u7E41\u6B96\u8207\u907A\u50B3", 2, "2\uFF1A\u5B58\u6D3B\u6297\u6027\u8005\u7E41\u6B96\u4E26\u628A\u6297\u6027\u7279\u5FB5\u50B3\u4E88\u5F8C\u4EE3\uFF1B1\uFF1A\u53EA\u89E3\u91CB\u5176\u4E2D\u4E00\u9805\uFF1B0\uFF1A\u7121\u76F8\u95DC\u56E0\u679C\u3002"],
-  ["\u6BD4\u4F8B\u53CA\u6548\u679C\u6539\u8B8A", 2, "2\uFF1A\u6297\u6027\u8005\u6BD4\u4F8B\u53EF\u80FD\u4E0A\u5347\uFF0C\u4F7F\u8A72\u85E5\u6548\u679C\u53EF\u80FD\u4E0B\u964D\uFF1B1\uFF1A\u53EA\u89E3\u91CB\u5176\u4E2D\u4E00\u9805\uFF1B0\uFF1A\u7121\u76F8\u95DC\u56E0\u679C\u3002"]
-];
-var V3_SCORE_COLUMNS = CURRENT_SCORE_COLUMNS.map((c) => c.id === "reflection" ? { ...c, max: 8, label: "\u6574\u5408\u53CD\u601D\uFF5C\u6A23\u672C\u8B49\u64DA\u8207\u6297\u6027\u9078\u64C7\uFF08\u6559\u5E2B\uFF09" } : c.id === "overall" ? { ...c, max: 29, label: "R3 \u6574\u9AD4\u7E3D\u5206\uFF0829\uFF09" } : { ...c });
-var V3_RUBRIC_ROWS = CURRENT_RUBRIC_ROWS.map((row) => row[0].startsWith("\u53CD\u601D\uFF5C") ? ["\u6574\u5408\u53CD\u601D\uFF5C\u6A23\u672C\u8B49\u64DA\u8207\u6297\u6027\u9078\u64C7", 8, "\u6559\u5E2B", REFLECTION_CRITERIA.map((c) => c[0] + "\uFF1A" + c[2]).join("\uFF1B"), "\u56DB\u500B\u4E92\u4E0D\u91CD\u8907\u7BC4\u7587\u54040\u20132\u6574\u6578\uFF0C\u4F9D\u79D1\u5B78\u6982\u5FF5\u53CA\u56E0\u679C\u8A55\u5206\uFF0C\u4E0D\u6578\u95DC\u9375\u5B57\u3002", "\u7F3A\u7B540\uFF1B\u4E0D\u8981\u6C42\u4FEE\u8A02\u5047\u8AAA\u6216\u53E6\u5217\u9650\u5236\u3002", "knowledge"] : row[0] === "\u65B0\u7248\u7E3D\u5206\u53CA\u5F85\u8A55\u72C0\u614B" ? ["R3\u7E3D\u5206\u53CA\u5F85\u8A55\u72C0\u614B", 29, "\u516C\u5F0F", "\u5176\u991821\u5206\u4E0D\u8B8A\uFF0C\u53CD\u601D8\u5206\u3002\u516D\u500B\u4EBA\u5DE5\u6B04\u53CA\u53CD\u601D\u63D0\u4EA4\u9598\u9580\uFF1B\u4EBA\u5DE5\u5206\u50C5\u63A5\u53D7\u7BC4\u570D\u5167\u6574\u6578\u3002", "\u7A7A\u767D\u5F85\u8A55\uFF1B0\u662F\u5DF2\u8A55\u96F6\u5206\uFF1B\u4E0D\u9069\u7528\u9805\u76EE\u4E0D\u5217\u5165\u9598\u9580\u3002", "\u7121\u6548\u8CBC\u5165\u4E0D\u986F\u793A\u7E3D\u5206\uFF1B\u9EDE\u64CA\u3001\u901F\u5EA6\u3001\u6B21\u6578\u53CA\u5B8C\u6210\u7387\u4E0D\u662F\u80FD\u529B\u5206\u3002", "score"] : row.map((v) => typeof v === "string" ? v.replace("0.5\uFF1A", "\u820A\u7248\u534A\u5206\u4E0D\u9069\u7528\u65BCR3\uFF1B\u4EE50\u62161\u8A55\uFF1A") : v));
-var V4_REFLECTION_CRITERIA = [
-  ["\u6A23\u672C\u9078\u64C7\u8207\u5224\u65B7", 2, "2\uFF1A\u9078\u51FA\u672C\u6B21\u80FD\u6291\u5236\u751F\u9577\u7684\u6A23\u672C\uFF1B1\uFF1A\u6291\u5236\u751F\u9577\u7684\u5224\u65B7\u6070\u7576\u4F46\u6A23\u672C\u6307\u7A31\u4E0D\u6E05\u695A\uFF1B0\uFF1A\u672A\u6709\u6070\u7576\u6A23\u672C\u5224\u65B7\u3002\u4E0D\u8981\u6C42\u5F15\u7528\u8B80\u6578\u6216\u6578\u64DA\u3002"],
-  ...REFLECTION_CRITERIA.slice(1)
-];
-var V4_SCORE_COLUMNS = V3_SCORE_COLUMNS.map((c) => c.id === "reflection" ? { ...c, label: "\u6574\u5408\u53CD\u601D\uFF5C\u6A23\u672C\u5224\u65B7\u8207\u6297\u6027\u9078\u64C7\uFF08\u6559\u5E2B\uFF09" } : c.id === "overall" ? { ...c, label: "R4 \u6574\u9AD4\u7E3D\u5206\uFF0829\uFF09" } : { ...c });
-var V4_RUBRIC_ROWS = V3_RUBRIC_ROWS.map((row) => row[0].startsWith("\u6574\u5408\u53CD\u601D\uFF5C") ? ["\u6574\u5408\u53CD\u601D\uFF5C\u6A23\u672C\u5224\u65B7\u8207\u6297\u6027\u9078\u64C7", 8, "\u6559\u5E2B", V4_REFLECTION_CRITERIA.map((c) => c[0] + "\uFF1A" + c[2]).join("\uFF1B"), "\u56DB\u500B\u4E92\u4E0D\u91CD\u8907\u7BC4\u7587\u54040\u20132\u6574\u6578\uFF0C\u4F9D\u79D1\u5B78\u6982\u5FF5\u53CA\u56E0\u679C\u8A55\u5206\uFF0C\u4E0D\u6578\u95DC\u9375\u5B57\u3002", "\u7F3A\u7B540\uFF1B\u4E0D\u8981\u6C42\u5F15\u7528\u8B80\u6578\u3001\u4FEE\u8A02\u5047\u8AAA\u6216\u53E6\u5217\u9650\u5236\u3002", "knowledge"] : row.map((v) => typeof v === "string" ? v.replaceAll("R3", "R4") : v));
-var scoreColumnsFor = (record) => !currentAnalysis(record) ? SCORE_COLUMNS : record.rubricVersion === 4 ? V4_SCORE_COLUMNS : record.rubricVersion === 3 ? V3_SCORE_COLUMNS : CURRENT_SCORE_COLUMNS;
-var rubricRowsFor = (record) => !currentAnalysis(record) ? RUBRIC_ROWS : record.rubricVersion === 4 ? V4_RUBRIC_ROWS : record.rubricVersion === 3 ? V3_RUBRIC_ROWS : CURRENT_RUBRIC_ROWS;
-var assessmentLabel = (record) => !currentAnalysis(record) ? "\u6B77\u53F232\u5206" : record.rubricVersion === 4 ? "R4\uFF0F29\u5206\uFF08\u53CD\u601D\u4E0D\u8981\u6C42\u5F15\u7528\u6578\u64DA\uFF09" : record.rubricVersion === 3 ? "R3\uFF0F29\u5206" : "R2\uFF0F23\u5206";
-
-// reports.js
-var esc = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+var esc2 = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 var tr = (language2, zh, en) => language2 === "en" ? glossEnglish(en) : zh;
 var dateText = (value, language2 = "zh") => {
   if (!value) return tr(language2, "\u672A\u63D0\u4EA4", "Not submitted");
@@ -24701,8 +24752,8 @@ for (const field2 of CONCLUSION_FIELDS.slice(1)) fieldChoiceKeys[field2] = { na:
 function answerDisplay(field2, value, language2 = "zh") {
   if (value === null || value === void 0 || value === "" || Array.isArray(value) && !value.length) return notAnswered(language2);
   if (Array.isArray(value)) return value.map((item) => answerDisplay(field2, item, language2)).join(tr(language2, "\uFF1B", "; "));
-  const label = L[fieldChoiceKeys[field2]?.[value]] || choiceFields.has(field2) && CHOICES[value];
-  return label ? field2 === "prediction" && ["X", "Y", "Z", "X_Y", "X_Z", "Y_Z"].includes(value) && language2 !== "en" ? label[0].replace(/的$/, "") : tr(language2, label[0], label[1]) : String(value);
+  const label2 = L[fieldChoiceKeys[field2]?.[value]] || choiceFields.has(field2) && CHOICES[value];
+  return label2 ? field2 === "prediction" && ["X", "Y", "Z", "X_Y", "X_Z", "Y_Z"].includes(value) && language2 !== "en" ? label2[0].replace(/的$/, "") : tr(language2, label2[0], label2[1]) : String(value);
 }
 function referenceFor(field2, record, language2) {
   const refs = {
@@ -24746,7 +24797,7 @@ function reportAnswer(record, field2, value, language2, withReference = true) {
   const submitted = !!record.submittedAt;
   const checks = objectiveChecks({ ...record, answers: { ...record.answers, [field2]: value } });
   const reference = submitted && withReference ? referenceFor(field2, record, language2) : "";
-  return `<div class="answer"><h3>${esc(definition ? tr(language2, definition[1], definition[2]) : field2)}</h3><p class="student-answer">${esc(shown)} ${submitted && withReference ? markHTML(checks[field2], language2) : ""}</p>${reference ? `<p class="reference"><strong>${tr(language2, "\u53C3\u8003\u8AAA\u660E\uFF1A", "Reference: ")}</strong>${esc(reference)}</p>` : ""}</div>`;
+  return `<div class="answer"><h3>${esc2(definition ? tr(language2, definition[1], definition[2]) : field2)}</h3><p class="student-answer">${esc2(shown)} ${submitted && withReference ? markHTML(checks[field2], language2) : ""}</p>${reference ? `<p class="reference"><strong>${tr(language2, "\u53C3\u8003\u8AAA\u660E\uFF1A", "Reference: ")}</strong>${esc2(reference)}</p>` : ""}</div>`;
 }
 function learningDiagram(language2 = "zh") {
   const t2 = (zh, en) => tr(language2, zh, en);
@@ -24826,67 +24877,67 @@ function learningPointsHTML(language2 = "zh") {
   ];
   const index = language2 === "en" ? 1 : 0;
   const supported = (value) => language2 === "en" ? glossEnglish(value) : value;
-  const highlight = (value) => esc(supported(value)).replace(/\[([^\]]+)\]/g, '<strong class="learning-emphasis">$1</strong>');
-  return `${learningDiagram(language2)}${sections.map((section) => `<section class="learning-topic"><h3>${esc(supported(section.title[index]))}</h3><ul class="learning-list">${section.points.map((point) => `<li>${highlight(point[index])}</li>`).join("")}</ul></section>`).join("")}`;
+  const highlight = (value) => esc2(supported(value)).replace(/\[([^\]]+)\]/g, '<strong class="learning-emphasis">$1</strong>');
+  return `${learningDiagram(language2)}${sections.map((section) => `<section class="learning-topic"><h3>${esc2(supported(section.title[index]))}</h3><ul class="learning-list">${section.points.map((point) => `<li>${highlight(point[index])}</li>`).join("")}</ul></section>`).join("")}`;
 }
 function reportGraph(record, language2) {
   const max = 40, height = 160, base = 210;
   const bars = SAMPLE_IDS.map((sample, index) => {
     const value = finiteNumber(record.graph?.values?.[sample]), x = 108 + index * 118;
     const safe = value === null ? 0 : Math.max(0, Math.min(max, value));
-    return `<rect x="${x}" y="${base - safe / max * height}" width="60" height="${safe / max * height}" fill="${sample === "C" ? "#8f9fa5" : "#3a9690"}"/><text x="${x + 30}" y="${base - safe / max * height - 9}" text-anchor="middle" font-size="13">${value === null ? "\u2014" : esc(value)}</text><text x="${x + 30}" y="235" text-anchor="middle" font-size="12">${esc(sampleName(sample, language2))}</text>`;
+    return `<rect x="${x}" y="${base - safe / max * height}" width="60" height="${safe / max * height}" fill="${sample === "C" ? "#8f9fa5" : "#3a9690"}"/><text x="${x + 30}" y="${base - safe / max * height - 9}" text-anchor="middle" font-size="13">${value === null ? "\u2014" : esc2(value)}</text><text x="${x + 30}" y="235" text-anchor="middle" font-size="12">${esc2(sampleName(sample, language2))}</text>`;
   }).join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" class="report-graph" viewBox="0 0 630 275" role="img" aria-label="${tr(language2, "\u5B78\u751F\u78BA\u8A8D\u7684\u5E73\u5747\u6E05\u6670\u5340\u7E3D\u76F4\u5F91\u68D2\u5F62\u5716", "Student-confirmed bar chart of mean total zone diameter")}"><text x="26" y="20" font-size="13">${tr(language2, "\u5E73\u5747\u6E05\u6670\u5340\u7E3D\u76F4\u5F91\uFF08mm\uFF09", "Mean total zone diameter (mm)")}</text>${[0, 10, 20, 30, 40].map((value) => `<line x1="65" y1="${base - value / max * height}" x2="594" y2="${base - value / max * height}" stroke="#dce9e7"/><text x="54" y="${base - value / max * height + 4}" text-anchor="end" font-size="12">${value}</text>`).join("")}<path d="M65 45V210H595" fill="none" stroke="#45656c"/>${bars}<text x="330" y="264" text-anchor="middle" font-size="13">${tr(language2, "\u7D19\u789F\u6240\u542B\u6A23\u672C", "Sample carried by the disc")}</text></svg>`;
 }
 function reportPlate(plate, language2) {
   const positions = { X: { x: 126, y: 126 }, Y: { x: 274, y: 126 }, Z: { x: 126, y: 274 }, C: { x: 274, y: 274 }, ...plate.discPositions };
-  return `<figure class="plate-figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="${esc(tr(language2, `\u74CA\u8102\u677F ${plate.id} \u7684\u56FA\u5B9A\u6A21\u64EC\u89C0\u5BDF`, `Fixed simulated observation for plate ${plate.id}`))}"><circle cx="200" cy="200" r="160" fill="#d8d5a6" stroke="#839976" stroke-width="4"/>${SAMPLE_IDS.map((sample) => {
+  return `<figure class="plate-figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="${esc2(tr(language2, `\u74CA\u8102\u677F ${plate.id} \u7684\u56FA\u5B9A\u6A21\u64EC\u89C0\u5BDF`, `Fixed simulated observation for plate ${plate.id}`))}"><circle cx="200" cy="200" r="160" fill="#d8d5a6" stroke="#839976" stroke-width="4"/>${SAMPLE_IDS.map((sample) => {
     const pos = positions[sample], diameter = clearZoneDiameter(plate, sample) ?? 0;
     return `<circle cx="${Number(pos.x)}" cy="${Number(pos.y)}" r="${diameter}" fill="#f8faed"/><circle cx="${Number(pos.x)}" cy="${Number(pos.y)}" r="6" fill="#fff" stroke="#52726d"/><text x="${Number(pos.x)}" y="${Number(pos.y) + 4}" text-anchor="middle" font-size="10">${sample}</text>`;
-  }).join("")}</svg><figcaption>${esc(plate.id)} \xB7 ${tr(language2, "\u56FA\u5B9A\u6559\u5B78\u6A21\u64EC\u89C0\u5BDF\uFF0C\u975E\u81E8\u5E8A\u6821\u6E96\u5716", "Fixed teaching-model observation; not clinically calibrated")}</figcaption></figure>`;
+  }).join("")}</svg><figcaption>${esc2(plate.id)} \xB7 ${tr(language2, "\u56FA\u5B9A\u6559\u5B78\u6A21\u64EC\u89C0\u5BDF\uFF0C\u975E\u81E8\u5E8A\u6821\u6E96\u5716", "Fixed teaching-model observation; not clinically calibrated")}</figcaption></figure>`;
 }
 function reportConclusion(record, language2) {
   const a = record.answers || {}, i = language2 === "en" ? 1 : 0, checks = conclusionChecks(record), submitted = !!record.submittedAt;
   const mark = (check) => submitted ? markHTML(check, language2) : "";
-  const reference = submitted ? `<p class="reference">${tr(language2, "\u53C3\u8003\u6709\u6548\u6A23\u672C\uFF1A", "Reference effective samples: ")}${esc(checks.effective.join("\u3001"))}\u3002${tr(language2, "\u6309\u4F60\u7684\u8B80\u6578\u8A08\u7B97\u7684\u6392\u5E8F\uFF1A", "Ranking calculated from your readings: ")}${checks.reference ? esc([...checks.reference, ...Array(4 - checks.reference.length).fill(L.notApplicable[i])].join(" \uFF1E ")) : tr(language2, "\u8CC7\u6599\u4E0D\u8DB3", "Insufficient data")}\u3002${tr(language2, "\u5E73\u5747\u503C\u76F8\u540C\u6642\u63A5\u53D7\u4EFB\u4E00\u5148\u5F8C\u6B21\u5E8F\u3002", "Either order is accepted for equal means.")}</p>` : "";
-  return `<div class="answer"><h3>3. ${esc(tr(language2, ...L.resultConclusion))}</h3><p class="student-answer">${esc(tr(language2, ...L.conclusionContext))}${esc(answerDisplay("effectiveSamples", a.effectiveSamples, language2))}${esc(tr(language2, ...L.conclusionEffective))} ${mark(checks.samples)}</p><p>${esc(tr(language2, ...L.conclusionRanking))}</p><p class="student-answer">${CONCLUSION_FIELDS.slice(1).map((field2) => esc(answerDisplay(field2, a[field2], language2))).join(" \uFF1E ")} ${mark(checks.order)}</p>${reference}</div>`;
+  const reference = submitted ? `<p class="reference">${tr(language2, "\u53C3\u8003\u6709\u6548\u6A23\u672C\uFF1A", "Reference effective samples: ")}${esc2(checks.effective.join("\u3001"))}\u3002${tr(language2, "\u6309\u4F60\u7684\u8B80\u6578\u8A08\u7B97\u7684\u6392\u5E8F\uFF1A", "Ranking calculated from your readings: ")}${checks.reference ? esc2([...checks.reference, ...Array(4 - checks.reference.length).fill(L.notApplicable[i])].join(" \uFF1E ")) : tr(language2, "\u8CC7\u6599\u4E0D\u8DB3", "Insufficient data")}\u3002${tr(language2, "\u5E73\u5747\u503C\u76F8\u540C\u6642\u63A5\u53D7\u4EFB\u4E00\u5148\u5F8C\u6B21\u5E8F\u3002", "Either order is accepted for equal means.")}</p>` : "";
+  return `<div class="answer"><h3>3. ${esc2(tr(language2, ...L.resultConclusion))}</h3><p class="student-answer">${esc2(tr(language2, ...L.conclusionContext))}${esc2(answerDisplay("effectiveSamples", a.effectiveSamples, language2))}${esc2(tr(language2, ...L.conclusionEffective))} ${mark(checks.samples)}</p><p>${esc2(tr(language2, ...L.conclusionRanking))}</p><p class="student-answer">${CONCLUSION_FIELDS.slice(1).map((field2) => esc2(answerDisplay(field2, a[field2], language2))).join(" \uFF1E ")} ${mark(checks.order)}</p>${reference}</div>`;
 }
 function renderReport(record, language2 = "zh") {
   language2 = language2 === "en" ? "en" : "zh";
   const a = record.answers || {}, original = record.original || {}, first = { ...original.answers, plannedReplicates: original.plannedReplicates ?? original.answers?.plannedReplicates, plannedReplicateReason: original.plannedReplicateReason ?? original.answers?.plannedReplicateReason };
   const t2 = (zh, en) => tr(language2, zh, en);
   const submitted = !!record.submittedAt, current = currentAnalysis(record);
-  const section = (title, content) => `<section class="report-section"><h2>${esc(title)}</h2><div class="report-card">${content}</div></section>`;
+  const section = (title, content) => `<section class="report-section"><h2>${esc2(title)}</h2><div class="report-card">${content}</div></section>`;
   const fields = (keys) => keys.map((field2) => reportAnswer(record, field2, a[field2], language2)).join("");
   const originalFields = ["observation", "prediction", "largestPrediction", "reason", "iv", "dv", "cv", "assumptions", "controlPlan", "designDescription", "plannedReplicates", "plannedReplicateReason"];
   const rows = (record.plates || []).flatMap((plate) => SAMPLE_IDS.map((sample) => {
     const reading = record.measurements?.[plate.id]?.[sample] || {}, start = reading.first || {}, last = reading.last || reading;
     const check = readingCheck(record, plate, sample, reading);
     const presence = (value) => value === "yes" ? t2("\u6709", "Yes") : value === "no" ? t2("\u7121", "No") : "\u2014";
-    const numeric2 = (value) => finiteNumber(value) === null ? "\u2014" : esc(value);
-    return `<tr><td>${esc(plate.id)}</td><td>${esc(sampleName(sample, language2))}</td><td>${presence(start.visible)} / ${numeric2(start.value)}<small>${esc(start.note || "")}</small></td><td>${presence(last.visible)} / ${numeric2(last.value)}<small>${esc(last.note || "")}</small></td><td>${presence(reading.visible)} / ${numeric2(reading.value)} ${submitted ? markHTML(check, language2) : ""}<small>${esc(reading.note || "")}</small></td><td>${submitted ? esc(clearZoneDiameter(plate, sample) ?? "\u2014") : "\u2014"}</td><td>${(reading.revisions || []).length}</td></tr>`;
+    const numeric2 = (value) => finiteNumber(value) === null ? "\u2014" : esc2(value);
+    return `<tr><td>${esc2(plate.id)}</td><td>${esc2(sampleName(sample, language2))}</td><td>${presence(start.visible)} / ${numeric2(start.value)}<small>${esc2(start.note || "")}</small></td><td>${presence(last.visible)} / ${numeric2(last.value)}<small>${esc2(last.note || "")}</small></td><td>${presence(reading.visible)} / ${numeric2(reading.value)} ${submitted ? markHTML(check, language2) : ""}<small>${esc2(reading.note || "")}</small></td><td>${submitted ? esc2(clearZoneDiameter(plate, sample) ?? "\u2014") : "\u2014"}</td><td>${(reading.revisions || []).length}</td></tr>`;
   })).join("");
-  const readingsTable = `<p>${t2("\u6E05\u6670\u5340\u7684\u7E3D\u76F4\u5F91\u4EE5 mm \u8A18\u9304\uFF1B\u6C92\u6709\u53EF\u898B\u6E05\u6670\u5340\u6642\u8A18\u70BA 0\u3002", "Record total clear-zone diameter in mm; record 0 when no clear zone is visible.")}</p><div class="table-wrap"><table><thead><tr>${[t2("\u74CA\u8102\u677F", "Plate"), t2("\u6A23\u672C", "Sample"), t2("\u9996\u6B21\uFF1A\u5708\uFF0Fmm", "First: zone/mm"), t2("\u6700\u5F8C\u5FEB\u7167\uFF1A\u5708\uFF0Fmm", "Latest snapshot: zone/mm"), t2("\u76EE\u524D\u8B80\u6578\uFF1A\u5708\uFF0Fmm", "Current: zone/mm"), t2("\u53C3\u8003 mm", "Reference mm"), t2("\u4FEE\u8A02\u6B21\u6578", "Revisions")].map((label) => `<th>${label}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div><p class="reference">${t2("\u91CF\u5EA6\u6AA2\u6838\u5BB9\u5DEE \xB11 mm\uFF1B\u9996\u6B21\u53CA\u6700\u5F8C\u8B80\u6578\u4FDD\u7559\uFF0C\u4E0D\u6703\u81EA\u52D5\u6539\u5BEB\u3002", "Reading tolerance: \xB11 mm. First and latest readings are retained and never automatically replaced.")}</p>`;
-  const meansTable = `<table><thead><tr>${[t2("\u6A23\u672C", "Sample"), t2("\u5B78\u751F\u5E73\u5747\u503C\uFF08mm\uFF09", "Student mean (mm)"), t2("\u4F9D\u81EA\u5DF1\u7684\u8B80\u6578\u8A08\u7B97", "Calculated from own readings"), ...current ? [] : [t2("\u78BA\u8A8D\u68D2\u9AD8\uFF08mm\uFF09", "Confirmed bar height (mm)")]].map((label) => `<th>${label}</th>`).join("")}</tr></thead><tbody>${SAMPLE_IDS.map((sample) => `<tr><td>${esc(sampleName(sample, language2))}</td><td>${esc(a.means?.[sample] ?? record.means?.[sample] ?? "\u2014")} ${submitted ? markHTML(meanCheck(record, sample), language2) : ""}</td><td>${submitted && studentMean(record, sample) !== null ? studentMean(record, sample).toFixed(1) : "\u2014"}</td>${current ? "" : `<td>${esc(record.graph?.values?.[sample] ?? "\u2014")} ${submitted ? markHTML(graphCheck(record, sample), language2) : ""}</td>`}</tr>`).join("")}</tbody></table><p class="reference">${current ? t2("\u5E73\u5747\u503C\u6309\u81EA\u5DF1\u7684\u6700\u5F8C\u8B80\u6578\u6AA2\u6838\uFF08\xB10.1 mm\uFF09\u3002", "Means are checked against your own latest readings (\xB10.1 mm).") : t2("\u5E73\u5747\u503C\u6309\u81EA\u5DF1\u7684\u6700\u5F8C\u8B80\u6578\u6AA2\u6838\uFF08\xB10.1 mm\uFF09\uFF1B\u5716\u8868\u6309\u81EA\u5DF1\u7684\u5DF2\u8F38\u5165\u5E73\u5747\u503C\u6AA2\u6838\uFF08\xB10.5 mm\uFF09\uFF0C\u907F\u514D\u540C\u4E00\u91CF\u5EA6\u932F\u8AA4\u91CD\u8907\u6263\u6838\u3002", "Means are checked against your own latest readings (\xB10.1 mm). Bars are checked against your entered means (\xB10.5 mm), avoiding repeated penalties for one reading error.")}</p>`;
-  const designImage = imagePattern.test(record.design?.image || "") ? `<img class="design-image" src="${esc(record.design.image)}" alt="${t2("\u5B78\u751F\u74CA\u8102\u677F\u4F4D\u7F6E\u53CA\u5BE6\u9A57\u8A2D\u8A08\u5716", "Student drawing of disc positions and experiment setup")}">` : "";
-  const originalDesignImage = imagePattern.test(original.design?.image || "") ? `<img class="design-image" src="${esc(original.design.image)}" alt="${t2("\u9996\u6B21\u78BA\u8A8D\u7684\u5B78\u751F\u5BE6\u9A57\u8A2D\u8A08\u5716", "First-confirmed student experiment setup drawing")}">` : "";
+  const readingsTable = `<p>${t2("\u6E05\u6670\u5340\u7684\u7E3D\u76F4\u5F91\u4EE5 mm \u8A18\u9304\uFF1B\u6C92\u6709\u53EF\u898B\u6E05\u6670\u5340\u6642\u8A18\u70BA 0\u3002", "Record total clear-zone diameter in mm; record 0 when no clear zone is visible.")}</p><div class="table-wrap"><table><thead><tr>${[t2("\u74CA\u8102\u677F", "Plate"), t2("\u6A23\u672C", "Sample"), t2("\u9996\u6B21\uFF1A\u5708\uFF0Fmm", "First: zone/mm"), t2("\u6700\u5F8C\u5FEB\u7167\uFF1A\u5708\uFF0Fmm", "Latest snapshot: zone/mm"), t2("\u76EE\u524D\u8B80\u6578\uFF1A\u5708\uFF0Fmm", "Current: zone/mm"), t2("\u53C3\u8003 mm", "Reference mm"), t2("\u4FEE\u8A02\u6B21\u6578", "Revisions")].map((label2) => `<th>${label2}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div><p class="reference">${t2("\u91CF\u5EA6\u6AA2\u6838\u5BB9\u5DEE \xB11 mm\uFF1B\u9996\u6B21\u53CA\u6700\u5F8C\u8B80\u6578\u4FDD\u7559\uFF0C\u4E0D\u6703\u81EA\u52D5\u6539\u5BEB\u3002", "Reading tolerance: \xB11 mm. First and latest readings are retained and never automatically replaced.")}</p>`;
+  const meansTable = `<table><thead><tr>${[t2("\u6A23\u672C", "Sample"), t2("\u5B78\u751F\u5E73\u5747\u503C\uFF08mm\uFF09", "Student mean (mm)"), t2("\u4F9D\u81EA\u5DF1\u7684\u8B80\u6578\u8A08\u7B97", "Calculated from own readings"), ...current ? [] : [t2("\u78BA\u8A8D\u68D2\u9AD8\uFF08mm\uFF09", "Confirmed bar height (mm)")]].map((label2) => `<th>${label2}</th>`).join("")}</tr></thead><tbody>${SAMPLE_IDS.map((sample) => `<tr><td>${esc2(sampleName(sample, language2))}</td><td>${esc2(a.means?.[sample] ?? record.means?.[sample] ?? "\u2014")} ${submitted ? markHTML(meanCheck(record, sample), language2) : ""}</td><td>${submitted && studentMean(record, sample) !== null ? studentMean(record, sample).toFixed(1) : "\u2014"}</td>${current ? "" : `<td>${esc2(record.graph?.values?.[sample] ?? "\u2014")} ${submitted ? markHTML(graphCheck(record, sample), language2) : ""}</td>`}</tr>`).join("")}</tbody></table><p class="reference">${current ? t2("\u5E73\u5747\u503C\u6309\u81EA\u5DF1\u7684\u6700\u5F8C\u8B80\u6578\u6AA2\u6838\uFF08\xB10.1 mm\uFF09\u3002", "Means are checked against your own latest readings (\xB10.1 mm).") : t2("\u5E73\u5747\u503C\u6309\u81EA\u5DF1\u7684\u6700\u5F8C\u8B80\u6578\u6AA2\u6838\uFF08\xB10.1 mm\uFF09\uFF1B\u5716\u8868\u6309\u81EA\u5DF1\u7684\u5DF2\u8F38\u5165\u5E73\u5747\u503C\u6AA2\u6838\uFF08\xB10.5 mm\uFF09\uFF0C\u907F\u514D\u540C\u4E00\u91CF\u5EA6\u932F\u8AA4\u91CD\u8907\u6263\u6838\u3002", "Means are checked against your own latest readings (\xB10.1 mm). Bars are checked against your entered means (\xB10.5 mm), avoiding repeated penalties for one reading error.")}</p>`;
+  const designImage = imagePattern.test(record.design?.image || "") ? `<img class="design-image" src="${esc2(record.design.image)}" alt="${t2("\u5B78\u751F\u74CA\u8102\u677F\u4F4D\u7F6E\u53CA\u5BE6\u9A57\u8A2D\u8A08\u5716", "Student drawing of disc positions and experiment setup")}">` : "";
+  const originalDesignImage = imagePattern.test(original.design?.image || "") ? `<img class="design-image" src="${esc2(original.design.image)}" alt="${t2("\u9996\u6B21\u78BA\u8A8D\u7684\u5B78\u751F\u5BE6\u9A57\u8A2D\u8A08\u5716", "First-confirmed student experiment setup drawing")}">` : "";
   const extension = record.extension || {};
   const extensionLabels = { prediction: ["\u9810\u6E2C", "Prediction"], reason: ["\u7406\u7531", "Reason"], fairComparison: ["\u516C\u5E73\u6BD4\u8F03", "Fair comparison"], results: ["\u5BE6\u969B\u6A21\u64EC\u7D50\u679C", "Simulated results"], analysis: ["\u5206\u6790\u53CA\u754C\u7DDA", "Analysis and limits"] };
-  const extensionHTML = extension.started ? Object.entries(extensionLabels).map(([field2, label]) => `<h3>${label[language2 === "en" ? 1 : 0]}</h3><p class="student-answer">${esc(typeof extension[field2] === "object" ? JSON.stringify(extension[field2]) : extension[field2] || notAnswered(language2))}</p>`).join("") + `<p class="reference">${t2("\u53EA\u6BD4\u8F03\u540C\u4E00\u6A23\u672C\u9810\u8A2D\u4F4E\uFF0F\u4E2D\uFF0F\u9AD8\u7D19\u789F\u542B\u91CF\u7684\u6A21\u578B\u5708\u5927\u5C0F\uFF1B\u4E0D\u80FD\u8F49\u6210\u60A3\u8005\u7528\u85E5\u5291\u91CF\u5EFA\u8B70\u3002", "This compares model zones for preset low/medium/high disc contents of one sample. It cannot provide patient dosing advice.")}</p>` : `<p>${t2("\u672A\u958B\u59CB\uFF1B\u9078\u505A\u5EF6\u4F38\u4E0D\u5F71\u97FF\u4E3B\u63A2\u7A76\u905E\u4EA4\u3002", "Not started. This optional extension does not affect submission of the main inquiry.")}</p>`;
+  const extensionHTML = extension.started ? Object.entries(extensionLabels).map(([field2, label2]) => `<h3>${label2[language2 === "en" ? 1 : 0]}</h3><p class="student-answer">${esc2(typeof extension[field2] === "object" ? JSON.stringify(extension[field2]) : extension[field2] || notAnswered(language2))}</p>`).join("") + `<p class="reference">${t2("\u53EA\u6BD4\u8F03\u540C\u4E00\u6A23\u672C\u9810\u8A2D\u4F4E\uFF0F\u4E2D\uFF0F\u9AD8\u7D19\u789F\u542B\u91CF\u7684\u6A21\u578B\u5708\u5927\u5C0F\uFF1B\u4E0D\u80FD\u8F49\u6210\u60A3\u8005\u7528\u85E5\u5291\u91CF\u5EFA\u8B70\u3002", "This compares model zones for preset low/medium/high disc contents of one sample. It cannot provide patient dosing advice.")}</p>` : `<p>${t2("\u672A\u958B\u59CB\uFF1B\u9078\u505A\u5EF6\u4F38\u4E0D\u5F71\u97FF\u4E3B\u63A2\u7A76\u905E\u4EA4\u3002", "Not started. This optional extension does not affect submission of the main inquiry.")}</p>`;
   const totalSeconds = Math.round(Object.values(record.timing || {}).reduce((sum, value) => sum + (Number(value) || 0), 0));
   return `<article class="vl4-report" lang="${language2 === "en" ? "en" : "zh-Hant-HK"}"><header class="report-cover"><div class="report-brand">IBL \xB7 VL4 \xB7 ${t2("\u751F\u7269", "Biology")}</div><h1>${t2("\u6297\u751F\u7D20\u7814\u7A76\u4EFB\u52D9\uFF1A\u54EA\u4E9B\u6A23\u672C\u80FD\u6291\u5236\u7D30\u83CC\u751F\u9577\uFF1F", "Antibiotic investigation: which samples inhibit bacterial growth?")}</h1><p>${t2("\u500B\u4EBA\u5B78\u7FD2\u7D00\u9304", "Personal learning record")}${record.demo ? ` \xB7 ${t2("\u6559\u5E2B\u793A\u7BC4", "Teacher demonstration")}` : ""}</p></header>
-  <div class="report-meta"><span>${t2("\u59D3\u540D", "Name")}\uFF1A${esc(record.profile?.name || "\u2014")}</span><span>${t2("\u73ED\u5225\u53CA\u5B78\u865F", "Class and number")}\uFF1A${esc(record.profile?.className || record.profile?.classInfo || "\u2014")}</span><span>${t2("\u96FB\u90F5", "Email")}\uFF1A${esc(record.profile?.email || "\u2014")}</span><span>${t2("\u63A2\u7A76\u905E\u4EA4", "Inquiry submitted")}\uFF1A${esc(dateText(record.submittedAt, language2))}</span><span>${t2("\u53CD\u601D\u63D0\u4EA4", "Reflection submitted")}\uFF1A${esc(dateText(record.reflectionSubmittedAt, language2))}</span><span>${t2("\u6709\u6548\u64CD\u4F5C\u6642\u9593", "Active time")}\uFF1A${Math.floor(totalSeconds / 60)} ${t2("\u5206", "min")} ${totalSeconds % 60} ${t2("\u79D2", "s")}</span></div>
+  <div class="report-meta"><span>${t2("\u59D3\u540D", "Name")}\uFF1A${esc2(record.profile?.name || "\u2014")}</span><span>${t2("\u73ED\u5225\u53CA\u5B78\u865F", "Class and number")}\uFF1A${esc2(record.profile?.className || record.profile?.classInfo || "\u2014")}</span><span>${t2("\u96FB\u90F5", "Email")}\uFF1A${esc2(record.profile?.email || "\u2014")}</span><span>${t2("\u63A2\u7A76\u905E\u4EA4", "Inquiry submitted")}\uFF1A${esc2(dateText(record.submittedAt, language2))}</span><span>${t2("\u53CD\u601D\u63D0\u4EA4", "Reflection submitted")}\uFF1A${esc2(dateText(record.reflectionSubmittedAt, language2))}</span><span>${t2("\u6709\u6548\u64CD\u4F5C\u6642\u9593", "Active time")}\uFF1A${Math.floor(totalSeconds / 60)} ${t2("\u5206", "min")} ${totalSeconds % 60} ${t2("\u79D2", "s")}</span></div>
   <p class="simulation-note">${t2("\u6240\u6709\u5716\u50CF\u8207\u7D50\u679C\u5747\u70BA\u865B\u64EC\u6559\u5B78\u6A21\u64EC\uFF0C\u4E0D\u80FD\u7528\u4F5C\u60A3\u8005\u6CBB\u7642\u6216\u81E8\u5E8A\u654F\u611F\u6027\u5224\u5B9A\u3002\u6B77\u53F2\u89C0\u5BDF\u662F\u8461\u8404\u7403\u83CC\uFF0C\u4E0D\u662F MRSA\uFF1BMRSA \u9996\u6B21\u6B63\u5F0F\u5831\u544A\u65BC 1961 \u5E74\u3002", "All images and results are virtual teaching simulations. They cannot determine patient treatment or clinical susceptibility. Fleming\u2019s historical plates contained staphylococci, not MRSA; MRSA was first formally reported in 1961.")}</p>
   ${section(t2("01 \u4E86\u89E3\u60C5\u5883\uFF1A\u4F60\u7684\u521D\u6B65\u89C0\u5BDF", "01 Context: your initial observations"), fields(["observation"]))}
-  ${section(t2("02 \u4F60\u7684\u539F\u59CB\u7814\u7A76\u8A08\u5283\uFF08\u9996\u6B21\u78BA\u8A8D\u5FEB\u7167\uFF09", "02 Your original research plan (first confirmed snapshot)"), `<p>${t2("\u4FDD\u5B58\u6642\u9593", "Captured")}\uFF1A${esc(dateText(original.capturedAt, language2))}</p>${originalFields.map((field2) => reportAnswer(record, field2, first[field2], language2, false)).join("")}${originalDesignImage}<p>${t2("\u5BE6\u969B\u8AB2\u5802\u5B89\u6392\uFF1A3 \u7247\u5206\u5225\u6E96\u5099\u7684\u74CA\u8102\u677F\uFF0C\u6BCF\u7247\u542B X\u3001Y\u3001Z \u53CA C\uFF08\u5C0D\u7167\uFF09\u3002\u5B78\u751F\u539F\u59CB\u5EFA\u8B70\u8207\u8AB2\u5802\u5B89\u6392\u5206\u958B\u4FDD\u7559\uFF1B3 \u6B21\u4E0D\u4FDD\u8B49\u53EF\u9760\u3002", "Classroom arrangement: three separately prepared plates, each with X, Y, Z and a C (control). The original proposal is retained separately; three tests do not guarantee reliability.")}</p>`)}
-  ${section(t2("02 \u6700\u65B0\u8A2D\u8A08\u3001\u5047\u8AAA\u53CA\u5C0D\u7167", "02 Latest setup, hypothesis and control"), fields(["prediction", "largestPrediction", "reason", "iv", "dv", "cv", "assumptions", "controlPlan", "designDescription", "plannedReplicates", "plannedReplicateReason"]) + designImage + (record.design?.description ? `<p class="student-answer">${esc(record.design.description)}</p>` : ""))}
+  ${section(t2("02 \u4F60\u7684\u539F\u59CB\u7814\u7A76\u8A08\u5283\uFF08\u9996\u6B21\u78BA\u8A8D\u5FEB\u7167\uFF09", "02 Your original research plan (first confirmed snapshot)"), `<p>${t2("\u4FDD\u5B58\u6642\u9593", "Captured")}\uFF1A${esc2(dateText(original.capturedAt, language2))}</p>${originalFields.map((field2) => reportAnswer(record, field2, first[field2], language2, false)).join("")}${originalDesignImage}<p>${t2("\u5BE6\u969B\u8AB2\u5802\u5B89\u6392\uFF1A3 \u7247\u5206\u5225\u6E96\u5099\u7684\u74CA\u8102\u677F\uFF0C\u6BCF\u7247\u542B X\u3001Y\u3001Z \u53CA C\uFF08\u5C0D\u7167\uFF09\u3002\u5B78\u751F\u539F\u59CB\u5EFA\u8B70\u8207\u8AB2\u5802\u5B89\u6392\u5206\u958B\u4FDD\u7559\uFF1B3 \u6B21\u4E0D\u4FDD\u8B49\u53EF\u9760\u3002", "Classroom arrangement: three separately prepared plates, each with X, Y, Z and a C (control). The original proposal is retained separately; three tests do not guarantee reliability.")}</p>`)}
+  ${section(t2("02 \u6700\u65B0\u8A2D\u8A08\u3001\u5047\u8AAA\u53CA\u5C0D\u7167", "02 Latest setup, hypothesis and control"), fields(["prediction", "largestPrediction", "reason", "iv", "dv", "cv", "assumptions", "controlPlan", "designDescription", "plannedReplicates", "plannedReplicateReason"]) + designImage + (record.design?.description ? `<p class="student-answer">${esc2(record.design.description)}</p>` : ""))}
   ${section(t2("03 \u4E09\u7247\u7368\u7ACB\u74CA\u8102\u677F\u7684\u89C0\u5BDF\u53CA\u91CF\u5EA6", "03 Observations and readings from independent plates"), `<p>${t2("\u5DF2\u7522\u751F\u7D50\u679C\u7684\u7368\u7ACB\u74CA\u8102\u677F\u6578", "Independent plates with generated results")}\uFF1A${actualReplicates(record)}</p><div class="plate-grid">${(record.plates || []).filter((plate) => plate.result).map((plate) => reportPlate(plate, language2)).join("")}</div>${readingsTable}`)}
-  ${section(current ? t2("04 \u6E05\u6670\u5340\u7684\u7E3D\u76F4\u5F91\u5E73\u5747\u503C\u8A08\u7B97", "04 Mean clear-zone total diameter calculation") : t2("04 \u4F60\u7684\u5E73\u5747\u503C\u53CA\u5716\u8868", "04 Your means and chart"), meansTable + (current ? "" : reportGraph(record, language2) + `<p>${t2("\u5716\u8868\u78BA\u8A8D\u6642\u9593", "Chart confirmed")}\uFF1A${esc(dateText(record.graph?.confirmedAt, language2))}</p>`))}
+  ${section(current ? t2("04 \u6E05\u6670\u5340\u7684\u7E3D\u76F4\u5F91\u5E73\u5747\u503C\u8A08\u7B97", "04 Mean clear-zone total diameter calculation") : t2("04 \u4F60\u7684\u5E73\u5747\u503C\u53CA\u5716\u8868", "04 Your means and chart"), meansTable + (current ? "" : reportGraph(record, language2) + `<p>${t2("\u5716\u8868\u78BA\u8A8D\u6642\u9593", "Chart confirmed")}\uFF1A${esc2(dateText(record.graph?.confirmedAt, language2))}</p>`))}
   ${section(t2("04 \u5206\u6790\u53CA\u7D50\u8AD6", "04 Analysis and conclusion"), current ? MC_QUESTIONS.slice(0, 2).map((question) => reportAnswer(record, question.id, a[question.id], language2)).join("") + reportConclusion(record, language2) + MC_QUESTIONS.slice(2).map((question) => reportAnswer(record, question.id, a[question.id], language2)).join("") : fields(["analysisControl", "analysisConsistent", "analysisVariation", "analysisMethod", "analysisHypothesis", "analysisRepeatPlan", "analysisRepeatValue", "analysisDeath", "analysisClinical", "conclusion"]))}
   ${current ? "" : section(t2("\u53EF\u9078\u5EF6\u4F38\uFF1A\u540C\u4E00\u6A23\u672C\u7684\u7D19\u789F\u542B\u91CF", "Optional extension: disc content of one sample"), extensionHTML)}
   ${submitted ? section(t2("\u905E\u4EA4\u5F8C\u7684\u5B78\u7FD2\u91CD\u9EDE", "Learning points after submission"), learningPointsHTML(language2) + (current ? "" : fields(["knowledgeBacteria", "knowledgeResistance", "knowledgeLimits"]))) : ""}
   ${section(t2("\u5B78\u7FD2\u53CD\u601D", "Learning reflection"), reportAnswer(record, "reflection", a.reflection, language2))}
-  <footer class="report-footer">${t2("\u2713\uFF0F\u2715 \u53EA\u7528\u65BC\u6709\u660E\u78BA\u53C3\u8003\u7684\u9805\u76EE\uFF1B\u958B\u653E\u984C\u9644\u53C3\u8003\u8AAA\u660E\uFF0C\u7531\u6559\u5E2B\u95B1\u8B80\u3002\u5B78\u751F\u539F\u6587\u4E0D\u56E0\u8A9E\u8A00\u5207\u63DB\u800C\u6539\u5BEB\u3002", "\u2713/\u2715 apply only to items with an explicit reference. Open responses have reference notes for teacher review. Student text is preserved when the language changes.")}<br>${t2("\u7D00\u9304\u8B58\u5225\u78BC", "Record ID")}\uFF1A${esc(record.id)}</footer></article>`;
+  <footer class="report-footer">${t2("\u2713\uFF0F\u2715 \u53EA\u7528\u65BC\u6709\u660E\u78BA\u53C3\u8003\u7684\u9805\u76EE\uFF1B\u958B\u653E\u984C\u9644\u53C3\u8003\u8AAA\u660E\uFF0C\u7531\u6559\u5E2B\u95B1\u8B80\u3002\u5B78\u751F\u539F\u6587\u4E0D\u56E0\u8A9E\u8A00\u5207\u63DB\u800C\u6539\u5BEB\u3002", "\u2713/\u2715 apply only to items with an explicit reference. Open responses have reference notes for teacher review. Student text is preserved when the language changes.")}<br>${t2("\u7D00\u9304\u8B58\u5225\u78BC", "Record ID")}\uFF1A${esc2(record.id)}</footer></article>`;
 }
 var REPORT_CSS = `*{box-sizing:border-box}body{margin:0;color:#15333b;font-family:Arial,"Noto Sans TC",sans-serif;font-size:12px;line-height:1.65;background:#f5f9f7}.vl4-report{max-width:1000px;margin:24px auto;padding:28px;background:white}.report-cover{border-left:7px solid #087b78;padding:16px 22px;background:#edf7f3}.report-cover h1{font-size:24px;line-height:1.35;margin:8px 0}.report-brand{letter-spacing:.08em;color:#087b78}.report-meta{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:15px 0}.simulation-note,.reference{color:#536d74;font-size:11px}.simulation-note{border:1px solid #dce9e7;padding:10px;border-radius:8px}.report-section{margin:20px 0}.report-section h2{font-size:17px;color:#087b78;border-bottom:2px solid #dce9e7;padding-bottom:6px;break-after:avoid}.report-card{border:1px solid #dce9e7;border-radius:12px;padding:16px;background:#fcfefc}.answer{padding:8px 0;border-bottom:1px solid #ecf2ef;break-inside:avoid}.answer h3,h3{font-size:12px;margin:0 0 4px;font-weight:700}.student-answer{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0}.reference{margin:5px 0}.check{font-weight:bold;margin-left:5px}.correct{color:#167645}.incorrect{color:#ae3434}table{width:100%;border-collapse:collapse;font-size:10px;table-layout:fixed}th,td{padding:7px;border:1px solid #dce9e7;vertical-align:top;overflow-wrap:anywhere}th{background:#edf7f3}td small{display:block;white-space:pre-wrap}thead{display:table-header-group}tr{break-inside:avoid}.design-image{display:block;max-height:330px;max-width:100%;object-fit:contain;margin:16px auto}.science-diagram svg,.report-graph{display:block;width:100%;height:auto}.science-diagram{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}.learning-figure{margin:0;padding:12px;border:1px solid #bddfd8;border-radius:12px;background:#f2faf7;break-inside:avoid}.learning-figure figcaption{font-size:14px;font-weight:700;line-height:1.5}.learning-figure .caption{font-size:10px;color:#536d74}@media screen and (max-width:600px){.science-diagram{grid-template-columns:1fr}}.plate-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.plate-figure{margin:0;break-inside:avoid}.plate-figure svg{width:100%;height:auto}.plate-figure figcaption{font-size:10px}.learning-topic h3{font-size:16px;margin:18px 0 8px;color:#15333b;break-after:avoid}.learning-emphasis{color:#b42318;font-weight:700}.learning-list{padding-left:20px}.learning-list li{margin:8px 0;break-inside:avoid}.report-footer{font-size:10px;color:#658087;border-top:1px solid #dce9e7;padding-top:10px}@page{size:A4;margin:13mm}@media print{body{background:white}.vl4-report{margin:0;padding:0;max-width:none}.report-card{border-radius:8px}.report-cover{break-inside:avoid}.report-cover h1{font-size:22px}.report-section{margin:14px 0}.plate-grid{gap:8px}.report-meta{font-size:10px}a{color:inherit}}`;
 function reportFilename(record) {
@@ -24896,7 +24947,7 @@ async function openPrintReport(record, language2 = "zh") {
   if (!record.reflectionSubmittedAt) throw new Error(tr(language2, "\u8ACB\u5148\u5132\u5B58\u4E26\u63D0\u4EA4\u5B78\u7FD2\u53CD\u601D\uFF0C\u624D\u53EF\u5217\u5370\uFF0F\u5132\u5B58 PDF\u3002", "Save and submit your reflection before printing or saving a PDF."));
   const reportWindow = window.open("", "_blank");
   if (!reportWindow) throw new Error(tr(language2, "\u8ACB\u5141\u8A31\u6B64\u7DB2\u7AD9\u958B\u555F\u5217\u5370\u8996\u7A97\u3002", "Allow this site to open the print window."));
-  reportWindow.document.write(`<!doctype html><html lang="${language2 === "en" ? "en" : "zh-Hant-HK"}"><head><meta charset="UTF-8"><title>${esc(reportFilename(record))}</title><style>${REPORT_CSS}</style></head><body>${renderReport(record, language2)}</body></html>`);
+  reportWindow.document.write(`<!doctype html><html lang="${language2 === "en" ? "en" : "zh-Hant-HK"}"><head><meta charset="UTF-8"><title>${esc2(reportFilename(record))}</title><style>${REPORT_CSS}</style></head><body>${renderReport(record, language2)}</body></html>`);
   reportWindow.document.close();
   await Promise.all([...reportWindow.document.images].map((image) => image.complete ? Promise.resolve() : new Promise((resolve) => {
     image.onload = resolve;
@@ -24977,7 +25028,7 @@ async function buildWorkbook(inputRecords) {
   const exportFields = hasLegacy ? hasCurrent ? [...ANSWER_FIELDS, ...CURRENT_ANSWER_FIELDS.filter(([id]) => !ANSWER_FIELDS.some(([field2]) => field2 === id))] : ANSWER_FIELDS : CURRENT_ANSWER_FIELDS;
   const legacyExtension = hasLegacy ? ["\u5EF6\u4F38\u9810\u6E2C", "\u5EF6\u4F38\u7406\u7531", "\u5EF6\u4F38\u516C\u5E73\u6BD4\u8F03", "\u5EF6\u4F38\u7D50\u679C", "\u5EF6\u4F38\u5206\u6790"] : [];
   const originalFields = ANSWER_FIELDS.filter(([field2]) => !field2.startsWith("analysis") && !field2.startsWith("knowledge") && field2 !== "reflection" && field2 !== "conclusion");
-  const headings = ["\u7D00\u9304\u8B58\u5225\u78BC", "\u59D3\u540D", "\u73ED\u5225\u53CA\u5B78\u865F", "\u96FB\u90F5", "\u72C0\u614B", "\u7248\u672C", "\u63A2\u7A76\u905E\u4EA4\uFF08\u9999\u6E2F\uFF09", "\u53CD\u601D\u63D0\u4EA4\uFF08\u9999\u6E2F\uFF09", "\u539F\u59CB\u5FEB\u7167\u6642\u9593\uFF08\u9999\u6E2F\uFF09", ...originalFields.map(([, label]) => "\u539F\u59CB\uFF5C" + label), ...exportFields.map(([id, label]) => "\u6700\u65B0\uFF5C" + (id === "reflection" ? "\u5B78\u7FD2\u53CD\u601D\uFF08\u4F9D\u984C\u76EE\uFF0F\u8A55\u5206\u7248\u672C\uFF09" : label)), "plannedReplicates\uFF5C\u539F\u59CB\u5EFA\u8B70", "plannedReplicateReason\uFF5C\u539F\u59CB\u7406\u7531", "actualReplicates\uFF5C\u7368\u7ACB\u74CA\u8102\u677F\u6578", "\u8A2D\u8A08\u6587\u5B57", ...legacyExtension, "\u6709\u6548\u7528\u6642\u7E3D\u79D2\u6578", ...["\u4E00", "\u4E8C", "\u4E09", "\u56DB"].map((stage) => "\u968E\u6BB5" + stage + "\u6709\u6548\u79D2\u6578"), "\u984C\u76EE\uFF0F\u8A55\u5206\u7248\u672C"];
+  const headings = ["\u7D00\u9304\u8B58\u5225\u78BC", "\u59D3\u540D", "\u73ED\u5225\u53CA\u5B78\u865F", "\u96FB\u90F5", "\u72C0\u614B", "\u7248\u672C", "\u63A2\u7A76\u905E\u4EA4\uFF08\u9999\u6E2F\uFF09", "\u53CD\u601D\u63D0\u4EA4\uFF08\u9999\u6E2F\uFF09", "\u539F\u59CB\u5FEB\u7167\u6642\u9593\uFF08\u9999\u6E2F\uFF09", ...originalFields.map(([, label2]) => "\u539F\u59CB\uFF5C" + label2), ...exportFields.map(([id, label2]) => "\u6700\u65B0\uFF5C" + (id === "reflection" ? "\u5B78\u7FD2\u53CD\u601D\uFF08\u4F9D\u984C\u76EE\uFF0F\u8A55\u5206\u7248\u672C\uFF09" : label2)), "plannedReplicates\uFF5C\u539F\u59CB\u5EFA\u8B70", "plannedReplicateReason\uFF5C\u539F\u59CB\u7406\u7531", "actualReplicates\uFF5C\u7368\u7ACB\u74CA\u8102\u677F\u6578", "\u8A2D\u8A08\u6587\u5B57", ...legacyExtension, "\u6709\u6548\u7528\u6642\u7E3D\u79D2\u6578", ...["\u4E00", "\u4E8C", "\u4E09", "\u56DB"].map((stage) => "\u968E\u6BB5" + stage + "\u6709\u6548\u79D2\u6578"), "\u984C\u76EE\uFF0F\u8A55\u5206\u7248\u672C"];
   const answerGroups = [...Array(9).fill("identity"), ...originalFields.map((field2) => field2[3]), ...exportFields.map((field2) => field2[3]), ...Array(3).fill("designing"), "conducting", ...Array(legacyExtension.length).fill("inferring"), ...Array(6).fill("identity")];
   const answers = createSheet(workbook, "\u5B78\u751F\u63A2\u7A76\u7B54\u6848", headings, answerGroups);
   const dataHeadings = ["\u7D00\u9304\u8B58\u5225\u78BC", "\u59D3\u540D", "\u74CA\u8102\u677F\u8B58\u5225\u78BC", "\u6A23\u672C", "\u9996\u6B21\u6709\u7121\u7D19\u789F\u5916\u6E05\u6670\u5340", "\u9996\u6B21\u7E3D\u76F4\u5F91\uFF08mm\uFF09", "\u9996\u6B21\u5099\u8A3B", "\u9996\u6B21\u78BA\u8A8D\uFF08\u9999\u6E2F\uFF09", "\u6700\u5F8C\u6709\u7121\u7D19\u789F\u5916\u6E05\u6670\u5340", "\u6700\u5F8C\u7E3D\u76F4\u5F91\uFF08mm\uFF09", "\u6700\u5F8C\u5099\u8A3B", "\u6700\u5F8C\u78BA\u8A8D\uFF08\u9999\u6E2F\uFF09", "\u6A21\u578B\u53C3\u8003\u7E3D\u76F4\u5F91\uFF08mm\uFF09", "\u76F4\u5F91\uFF0F\u7D19\u789F\u5916\u6E05\u6670\u5340\u6AA2\u6838", "\u4FEE\u8A02\u7D00\u9304", "\u5B78\u751F\u5E73\u5747\u503C\uFF08mm\uFF09", "\u4F9D\u5B78\u751F\u6700\u5F8C\u8B80\u6578\u8A08\u7B97\u5E73\u5747\u503C", "\u5E73\u5747\u503C\u6AA2\u6838", ...hasLegacy ? ["\u78BA\u8A8D\u68D2\u9AD8\uFF08mm\uFF09", "\u5716\u8868\u6AA2\u6838", "\u5716\u8868\u78BA\u8A8D\uFF08\u9999\u6E2F\uFF09"] : []];
@@ -25017,9 +25068,9 @@ async function buildWorkbook(inputRecords) {
     for (const plate of record.plates || []) for (const sample of SAMPLE_IDS) {
       const reading = record.measurements?.[plate.id]?.[sample] || {}, first = reading.first || {}, last = reading.last || reading;
       const check = readingCheck(record, plate, sample, reading), mean = studentMean(record, sample), meanCorrect = meanCheck(record, sample), graphCorrect = graphCheck(record, sample);
-      const label = (check2) => check2 === null ? "\u672A\u7B54\uFF0F\u8CC7\u6599\u4E0D\u8DB3" : check2 ? "\u7B26\u5408" : "\u4E0D\u7B26\u5408";
+      const label2 = (check2) => check2 === null ? "\u672A\u7B54\uFF0F\u8CC7\u6599\u4E0D\u8DB3" : check2 ? "\u7B26\u5408" : "\u4E0D\u7B26\u5408";
       const presence = (value) => value === "yes" ? "\u6709" : value === "no" ? "\u7121" : "\u672A\u7B54";
-      addDataRow(data, [record.id, profile.name, plate.id, sampleName(sample, "zh"), presence(first.visible), finiteNumber(first.value) ?? "", first.note || "", first.at ? dateText(first.at) : "", presence(last.visible), finiteNumber(last.value) ?? "", last.note || "", last.at ? dateText(last.at) : "", clearZoneDiameter(plate, sample) ?? "", label(check), JSON.stringify(reading.revisions || []), finiteNumber(record.means?.[sample]) ?? "", mean === null ? "" : Math.round(mean * 1e4) / 1e4, label(meanCorrect), ...hasLegacy ? [finiteNumber(record.graph?.values?.[sample]) ?? "", label(graphCorrect), record.graph?.confirmedAt ? dateText(record.graph.confirmedAt) : ""] : []], dataGroups, { 5: readingCheck(record, plate, sample, first), 9: check, 13: check, 15: meanCorrect, 17: meanCorrect, 18: graphCorrect, 19: graphCorrect });
+      addDataRow(data, [record.id, profile.name, plate.id, sampleName(sample, "zh"), presence(first.visible), finiteNumber(first.value) ?? "", first.note || "", first.at ? dateText(first.at) : "", presence(last.visible), finiteNumber(last.value) ?? "", last.note || "", last.at ? dateText(last.at) : "", clearZoneDiameter(plate, sample) ?? "", label2(check), JSON.stringify(reading.revisions || []), finiteNumber(record.means?.[sample]) ?? "", mean === null ? "" : Math.round(mean * 1e4) / 1e4, label2(meanCorrect), ...hasLegacy ? [finiteNumber(record.graph?.values?.[sample]) ?? "", label2(graphCorrect), record.graph?.confirmedAt ? dateText(record.graph.confirmedAt) : ""] : []], dataGroups, { 5: readingCheck(record, plate, sample, first), 9: check, 13: check, 15: meanCorrect, 17: meanCorrect, 18: graphCorrect, 19: graphCorrect });
       for (const revision of reading.revisions || []) addDataRow(events, [record.id, profile.name, `${plate.id}/${sample}`, "reading_revision", dateText(revision.at || revision.next?.at), 3, JSON.stringify(safeEventDetails(revision))]);
     }
     const auto = automaticScores(record), { columns, sheet: scores, index: scoreIndex } = record.rubricVersion === 4 && currentAnalysis(record) ? v4Scores : record.rubricVersion === 3 && currentAnalysis(record) ? v3Scores : currentAnalysis(record) ? currentScores : legacyScores;
@@ -25963,10 +26014,10 @@ function createExperimentBench({ getRecord, getPlateIndex, setPlateIndex, save: 
     const container = $2("#quadrantLabels");
     if (!container || container.hidden || !current()) return;
     const parent = container.getBoundingClientRect();
-    container.querySelectorAll("[data-quadrant-box]").forEach((label) => {
-      const location = screenPoint(toPlatePoint(labelPoints[label.dataset.quadrantBox], -current().rotation));
-      label.style.left = `${location.x - parent.left}px`;
-      label.style.top = `${location.y - parent.top}px`;
+    container.querySelectorAll("[data-quadrant-box]").forEach((label2) => {
+      const location = screenPoint(toPlatePoint(labelPoints[label2.dataset.quadrantBox], -current().rotation));
+      label2.style.left = `${location.x - parent.left}px`;
+      label2.style.top = `${location.y - parent.top}px`;
     });
   }
   function renderPlate() {
@@ -25989,8 +26040,8 @@ function createExperimentBench({ getRecord, getPlateIndex, setPlateIndex, save: 
     const coverage = showCoverage2 && !p.completed ? coverageFraction(p) >= REQUIRED_COVERAGE ? '<circle class="uniform-coverage" cx="200" cy="200" r="157" fill="#55ad9d" opacity=".15"/>' : p.coverage.map((i) => GRID[i] ? `<circle cx="${GRID[i].x}" cy="${GRID[i].y}" r="10" fill="#55ad9d" opacity=".15"/>` : "").join("") : "";
     const cross = p.preparation.crossMarked || animationKind === "mark" ? `<g class="${animationKind === "mark" ? "cross-drawing" : ""}" stroke="#203d42" stroke-width="2.5" stroke-linecap="round"><path class="cross-horizontal" d="M45 200H355"/><path class="cross-vertical" d="M200 45V355"/></g>` : "";
     const labels = p.preparation.crossMarked ? QUADRANTS.map((slot) => {
-      const pos = labelPoints[slot], label = p.preparation.quadrantLabels[slot];
-      return label ? `<text x="${pos.x}" y="${pos.y + 5}" font-size="18" font-weight="700" text-anchor="middle">${label}</text>` : "";
+      const pos = labelPoints[slot], label2 = p.preparation.quadrantLabels[slot];
+      return label2 ? `<text x="${pos.x}" y="${pos.y + 5}" font-size="18" font-weight="700" text-anchor="middle">${label2}</text>` : "";
     }).join("") : "";
     const targets = step === 4 ? SAMPLES.map((sample) => {
       const q = placementForLabel(p, sample);
@@ -26604,9 +26655,9 @@ function createCloudSync({
 // app.js
 var $ = (s) => document.querySelector(s);
 var $$ = (s) => [...document.querySelectorAll(s)];
-var esc2 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-var span = (key) => `<span data-i18n="${key}">${esc2(t(key))}</span>`;
-var option = (value, key) => `<option value="${value}" data-i18n="${key}">${esc2(t(key))}</option>`;
+var esc3 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+var span = (key) => `<span data-i18n="${key}">${esc3(t(key))}</span>`;
+var option = (value, key) => `<option value="${value}" data-i18n="${key}">${esc3(t(key))}</option>`;
 function field(id, key, { options, type = "textarea", optional = false, min, max, placeholder = "genericPH", scope = "answer" } = {}) {
   const attrs = `id="${id}" data-field="${id}" data-scope="${scope}" ${optional ? "" : "required"} ${placeholder === null ? "" : `data-i18n-placeholder="${placeholder}"`}`;
   const input = options ? `<select ${attrs}>${option("", "choose")}${options.map(([v, k]) => option(v, k)).join("")}</select>` : type === "textarea" ? `<textarea ${attrs} rows="3" maxlength="2000"></textarea>` : `<input ${attrs} type="${type}" ${min !== void 0 ? `min="${min}"` : ""} ${max !== void 0 ? `max="${max}"` : ""} ${type === "number" ? 'step="1"' : ""}>`;
@@ -27035,7 +27086,7 @@ function renderMeasurements() {
   const p = currentPlate(), locked = !!state.submittedAt || !p.completed;
   $("#measurementRows").innerHTML = SAMPLES.map((s) => {
     const r = state.measurements[p.id]?.[s] || {};
-    return `<tr><th>${s === "C" ? span("blank") : s}</th><td><select data-visible="${s}" aria-label="${s} ${esc2(t("visible"))}" ${locked ? "disabled" : ""}>${option("", "choose")}${option("yes", "yes")}${option("no", "no")}</select></td><td><input data-reading="${s}" aria-label="${s} ${esc2(t("diameter"))}" type="number" min="0" max="40" step="0.1" placeholder="mm" value="${esc2(r.value ?? "")}" ${locked ? "disabled" : ""}></td></tr>`;
+    return `<tr><th>${s === "C" ? span("blank") : s}</th><td><select data-visible="${s}" aria-label="${s} ${esc3(t("visible"))}" ${locked ? "disabled" : ""}>${option("", "choose")}${option("yes", "yes")}${option("no", "no")}</select></td><td><input data-reading="${s}" aria-label="${s} ${esc3(t("diameter"))}" type="number" min="0" max="40" step="0.1" placeholder="mm" value="${esc3(r.value ?? "")}" ${locked ? "disabled" : ""}></td></tr>`;
   }).join("");
   SAMPLES.forEach((s) => {
     $(`[data-visible="${s}"]`).value = state.measurements[p.id]?.[s]?.visible || "";
@@ -27110,7 +27161,7 @@ document.addEventListener("keydown", (e) => {
   (inputs[i + 1] || $(el.matches("[data-reading]") ? "#confirmReadings" : "#zoneMeaning input")).focus();
 });
 function renderSummary() {
-  $("#resultsSummary").innerHTML = `<table><thead><tr><th scope="col">${t("plate")}</th>${SAMPLES.map((s) => `<th scope="col">${s === "C" ? t("blank") : s} (mm)</th>`).join("")}</tr></thead><tbody>${state.plates.map((p, i) => `<tr><th scope="row">${t("plate")} ${i + 1}</th>${SAMPLES.map((s) => `<td>${esc2(state.measurements[p.id]?.[s]?.value ?? "\u2014")}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  $("#resultsSummary").innerHTML = `<table><thead><tr><th scope="col">${t("plate")}</th>${SAMPLES.map((s) => `<th scope="col">${s === "C" ? t("blank") : s} (mm)</th>`).join("")}</tr></thead><tbody>${state.plates.map((p, i) => `<tr><th scope="row">${t("plate")} ${i + 1}</th>${SAMPLES.map((s) => `<td>${esc3(state.measurements[p.id]?.[s]?.value ?? "\u2014")}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 }
 $$("[data-mean]").forEach((el) => el.oninput = () => {
   if (state?.submittedAt) return;
@@ -27198,6 +27249,12 @@ $("#saveReflection").onclick = () => {
 $("#downloadPDF").onclick = () => {
   if (state?.reflectionSubmittedAt) openPrintReport(clone(state), language);
 };
+function setDashboardStatus(key, count) {
+  const el = $("#dashboardStatus");
+  el.dataset.statusKey = key;
+  el.dataset.statusCount = count === void 0 ? "" : String(count);
+  el.textContent = t(key) + (count === void 0 ? "" : ` \xB7 ${count}`);
+}
 function openTeacher() {
   if (!teacherProfile) return;
   if (state?.demo) {
@@ -27207,7 +27264,7 @@ function openTeacher() {
   }
   $("#teacherBack").hidden = true;
   paperwork.refresh();
-  $("#dashboardStatus").textContent = t(CLOUD_ENDPOINT ? "teacherIntro" : "cloudUnconfigured");
+  setDashboardStatus(CLOUD_ENDPOINT ? "teacherLoadPrompt" : "cloudUnconfigured");
   renderTeacherRows();
   if (!$("#teacherDialog").open) $("#teacherDialog").showModal();
 }
@@ -27222,12 +27279,12 @@ async function readClass() {
   const entered = $("#teacherPassword").value;
   $("#teacherPassword").value = "";
   if (entered) teacherPassword = entered;
-  $("#dashboardStatus").textContent = t("cloudSyncing");
+  setDashboardStatus("cloudSyncing");
   try {
     const rows = await cloud.list(teacherPassword);
     if (g !== generation || !teacherProfile) throw Error("ACCOUNT_CHANGED");
     cloudRecords = rows;
-    $("#dashboardStatus").textContent = `${t("teacher")} \xB7 ${rows.length}`;
+    setDashboardStatus("teacherCloudLoaded", rows.length);
     renderTeacherRows();
     return rows;
   } catch {
@@ -27236,7 +27293,7 @@ async function readClass() {
       selectedRecord = null;
       $("#teacherDetail").hidden = true;
       $("#teacherReport").innerHTML = "";
-      $("#dashboardStatus").textContent = t("cloudReadFailed");
+      setDashboardStatus("cloudReadFailed");
       renderTeacherRows();
     }
     throw Error("CLASS_READ_FAILED");
@@ -27249,12 +27306,14 @@ $("#exportExcel").onclick = async () => {
     const rows = await readClass();
     await downloadWorkbook(rows);
   } catch {
-    $("#dashboardStatus").textContent = t("cloudReadFailed");
+    setDashboardStatus("cloudReadFailed");
   }
 };
 function renderTeacherRows() {
+  const status = $("#dashboardStatus");
+  if (status.dataset.statusKey) setDashboardStatus(status.dataset.statusKey, status.dataset.statusCount === "" ? void 0 : Number(status.dataset.statusCount));
   const rows = cloudRecords ?? studentRecords();
-  $("#teacherRows").innerHTML = rows.map((r) => `<tr><td>${esc2(r.profile.name)}</td><td>${esc2(r.profile.className)}</td><td><small>${esc2(r.id)}</small></td><td>${t(r.reflectionSubmittedAt ? "stateComplete" : r.submittedAt ? "stateReflection" : "stateAwaiting")}</td><td>${esc2(r.savedAt || "")}</td><td><button class="secondary" data-view="${esc2(r.id)}">${t("view")}</button></td></tr>`).join("") || `<tr><td colspan="6">${t("emptyRecords")}</td></tr>`;
+  $("#teacherRows").innerHTML = teacherRowsMarkup(rows, language);
   $$("[data-view]").forEach((b) => b.onclick = () => {
     selectedRecord = clone(rows.find((r) => r.id === b.dataset.view));
     $("#teacherReport").innerHTML = renderReport(selectedRecord, language);

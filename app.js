@@ -1,3 +1,4 @@
+import {teacherRowsMarkup} from './teacher-dashboard.js';
 import {createPaperworkPanel} from './paperwork/client.js';
 import {VARIABLE_OPTIONS,ASSUMPTION_OPTIONS,PREDICTION_OPTIONS,REPEAT_OPTIONS,EQUIPMENT_ART} from './inquiry-content.js';
 import {MC_QUESTIONS,EFFECTIVE_SAMPLE_OPTIONS,ANALYSIS_FIELDS} from './analysis.js';
@@ -180,23 +181,27 @@ function renderLearning(){
 }
 $('#saveReflection').onclick=()=>{if(!state?.submittedAt||state.reflectionSubmittedAt)return;if(!String(state.answers.reflection||'').trim()){guide('reflectionRequired','#reflection');return;}state.reflectionSubmittedAt=nowISO();log('reflection_submitted');save();renderLearning();};
 $('#downloadPDF').onclick=()=>{if(state?.reflectionSubmittedAt)openPrintReport(clone(state),language);};
+function setDashboardStatus(key,count){
+ const el=$('#dashboardStatus');el.dataset.statusKey=key;el.dataset.statusCount=count===undefined?'':String(count);el.textContent=t(key)+(count===undefined?'':` · ${count}`);
+}
 function openTeacher(){
  if(!teacherProfile)return;
  if(state?.demo){stopActivity();state=null;$('#main').hidden=true;}$('#teacherBack').hidden=true;paperwork.refresh();
- $('#dashboardStatus').textContent=t(CLOUD_ENDPOINT?'teacherIntro':'cloudUnconfigured');renderTeacherRows();if(!$('#teacherDialog').open)$('#teacherDialog').showModal();
+ setDashboardStatus(CLOUD_ENDPOINT?'teacherLoadPrompt':'cloudUnconfigured');renderTeacherRows();if(!$('#teacherDialog').open)$('#teacherDialog').showModal();
 }
 $('#teacherBack').onclick=openTeacher;$('#closeTeacher').onclick=showLogin;
 $('#teacherDemo').onclick=()=>{paperwork.close();begin(teacherProfile,true);};
 async function readClass(){
  const g=generation;
  const entered=$('#teacherPassword').value;$('#teacherPassword').value='';if(entered)teacherPassword=entered;
- $('#dashboardStatus').textContent=t('cloudSyncing');
- try{const rows=await cloud.list(teacherPassword);if(g!==generation||!teacherProfile)throw Error('ACCOUNT_CHANGED');cloudRecords=rows;$('#dashboardStatus').textContent=`${t('teacher')} · ${rows.length}`;renderTeacherRows();return rows;}catch{if(g===generation&&teacherProfile){cloudRecords=null;selectedRecord=null;$('#teacherDetail').hidden=true;$('#teacherReport').innerHTML='';$('#dashboardStatus').textContent=t('cloudReadFailed');renderTeacherRows();}throw Error('CLASS_READ_FAILED');}
+ setDashboardStatus('cloudSyncing');
+ try{const rows=await cloud.list(teacherPassword);if(g!==generation||!teacherProfile)throw Error('ACCOUNT_CHANGED');cloudRecords=rows;setDashboardStatus('teacherCloudLoaded',rows.length);renderTeacherRows();return rows;}catch{if(g===generation&&teacherProfile){cloudRecords=null;selectedRecord=null;$('#teacherDetail').hidden=true;$('#teacherReport').innerHTML='';setDashboardStatus('cloudReadFailed');renderTeacherRows();}throw Error('CLASS_READ_FAILED');}
 }
 $('#refreshCloud').onclick=()=>readClass().catch(()=>{});
-$('#exportExcel').onclick=async()=>{try{const rows=await readClass();await downloadWorkbook(rows);}catch{$('#dashboardStatus').textContent=t('cloudReadFailed');}};
+$('#exportExcel').onclick=async()=>{try{const rows=await readClass();await downloadWorkbook(rows);}catch{setDashboardStatus('cloudReadFailed');}};
 function renderTeacherRows(){
- const rows=cloudRecords??studentRecords();$('#teacherRows').innerHTML=rows.map(r=>`<tr><td>${esc(r.profile.name)}</td><td>${esc(r.profile.className)}</td><td><small>${esc(r.id)}</small></td><td>${t(r.reflectionSubmittedAt?'stateComplete':r.submittedAt?'stateReflection':'stateAwaiting')}</td><td>${esc(r.savedAt||'')}</td><td><button class="secondary" data-view="${esc(r.id)}">${t('view')}</button></td></tr>`).join('')||`<tr><td colspan="6">${t('emptyRecords')}</td></tr>`;
+ const status=$('#dashboardStatus');if(status.dataset.statusKey)setDashboardStatus(status.dataset.statusKey,status.dataset.statusCount===''?undefined:Number(status.dataset.statusCount));
+ const rows=cloudRecords??studentRecords();$('#teacherRows').innerHTML=teacherRowsMarkup(rows,language);
  $$('[data-view]').forEach(b=>b.onclick=()=>{selectedRecord=clone(rows.find(r=>r.id===b.dataset.view));$('#teacherReport').innerHTML=renderReport(selectedRecord,language);$('#teacherDetail').hidden=false;$('#teacherPDF').disabled=!selectedRecord.reflectionSubmittedAt;});
  $('#exportExcel').disabled=!CLOUD_ENDPOINT;$('#refreshCloud').disabled=!CLOUD_ENDPOINT;
 }

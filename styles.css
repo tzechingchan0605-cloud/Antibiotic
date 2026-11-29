@@ -340,10 +340,10 @@ summary { min-height: 44px; cursor: pointer; }
 .hypothesis-sentence { font-size: 16px; line-height: 2.8; }
 .submit-note { margin: 19px 0; padding: 13px 15px; border: 1px solid #ecd9b5; border-radius: 9px; color: #8b734a; background: #fff7e7; font-size: 12px; }
 
-.teacher-table { min-width: 760px; }
+.teacher-table { min-width: 940px; }
 .teacher-table th { white-space: nowrap; }
 .teacher-table td:first-child strong, .teacher-table td:first-child small { display: block; }
-.teacher-table small { color: var(--muted); font-size: 11px; }
+.teacher-table small { color: var(--muted); font-size: 12px; }
 .teacher-table button { white-space: nowrap; }
 .dashboard-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; margin: 18px 0; }
 .dashboard-grid > div { padding: 17px; border: 1px solid #d9e4d3; border-radius: 11px; background: #f3f8ed; }
@@ -360,7 +360,7 @@ summary { min-height: 44px; cursor: pointer; }
 dialog { max-width: calc(100vw - 30px); max-height: calc(100dvh - 36px); padding: 0; border: 1px solid #e0e8d7; border-radius: 21px; color: var(--ink); background: var(--cream); box-shadow: 0 25px 85px #15333b30; }
 dialog::backdrop { background: #17392dcc; backdrop-filter: blur(5px); }
 .dialog-panel { position: relative; width: 450px; max-width: 100%; padding: 31px; }
-.dialog-panel.wide, .teacher-panel { width: 1030px; }
+.dialog-panel.wide, .teacher-panel { width: 1140px; }
 .dialog-panel h2 { clear: both; font-size: 27px; }
 .dialog-panel .primary[type="submit"] { width: 100%; }
 .dialog-panel .language-button, .language-dialog-button { float: right; margin: 0 0 15px 15px; }
@@ -584,3 +584,14 @@ dialog::backdrop { background: #17392dcc; backdrop-filter: blur(5px); }
 @media (max-width: 600px) { .paper-files { grid-template-columns: 1fr; } .paper-heading { align-items: flex-start; flex-direction: column; } }
 
 #effectiveSamples .chip-grid{display:flex;flex-wrap:wrap;gap:.6rem}#effectiveSamples .choice{min-width:4rem}#effectiveSamples{display:inline-block;max-width:100%}
+
+/* Teacher overview follows the shared VL2 layout, with VL4 measurement checks. */
+.teacher-table td { vertical-align: middle; padding-top: 17px; padding-bottom: 17px; }
+.teacher-table td:first-child { min-width: 170px; overflow-wrap: anywhere; }
+.teacher-table td:nth-child(2) { min-width: 105px; }
+.teacher-progress { display: inline-block; padding: 4px 9px; border-radius: 999px; background: #edf3f6; color: #47616c; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.teacher-progress.complete { color: #087c68; background: #ddf3e9; }
+.teacher-progress.reflection { color: #986313; background: #fff1dc; }
+.teacher-accuracy, .teacher-duration, .teacher-updated { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.teacher-table .teacher-view { min-height: 34px; padding: 6px 10px; font-size: 12px; }
+.submit-reflection-emphasis { color: #b91c1c; background: #fff; border-radius: 3px; padding: 0 .15em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }

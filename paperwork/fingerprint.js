@@ -1,1 +1,1 @@
-export const PAPER_FINGERPRINT='19c389d0db6cf1fc95e99cbfec2eaa7c748ed90d6963303484f70ab6c2f6af44';
+export const PAPER_FINGERPRINT='a8f7ee24d928e969f2bebecd5b6fa8415693cfe23fa3da67f35c57c8c26a6920';
