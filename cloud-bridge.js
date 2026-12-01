@@ -63,6 +63,11 @@ export function createCloudBridge(endpoint, options = {}) {
     pending.clear();
   }
 
+  function resetConnection(code) {
+    clearTimeout(readyTimer);failPending(code);frame?.remove();hostWindow.removeEventListener('message',onMessage);
+    frame=frameSource=frameOrigin=connection=undefined;
+  }
+
   function onMessage(event) {
     const message = event.data;
     if (disposed || !message || typeof message !== 'object' ||
@@ -122,7 +127,7 @@ export function createCloudBridge(endpoint, options = {}) {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         pending.delete(requestId);
-        reject(new Error('CLOUD_REQUEST_TIMEOUT'));
+        reject(new Error('CLOUD_REQUEST_TIMEOUT'));resetConnection('CLOUD_BRIDGE_RECONNECTED');
       }, timeoutMs);
       pending.set(requestId, { resolve, reject, timer });
       try {
@@ -131,7 +136,7 @@ export function createCloudBridge(endpoint, options = {}) {
       } catch {
         pending.delete(requestId);
         clearTimeout(timer);
-        reject(new Error('CLOUD_SEND_FAILED'));
+        reject(new Error('CLOUD_SEND_FAILED'));resetConnection('CLOUD_BRIDGE_RECONNECTED');
       }
     });
   }

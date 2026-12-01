@@ -349,3 +349,28 @@ test('Apps Script detects lost or tampered image chunks instead of returning par
   sheets.get('VL4_PayloadChunks').rows[1][2] += 'tampered';
   assert.throws(() => context.listRecords('a-test-only-long-password-123', '', 25), /CHECKSUM_FAILED/);
 });
+
+test('reload recovers the newest durable final version even when its retry queue entry is missing',async()=>{
+ const storage=storageMock(),latest=record('recovery_student_01',9);latest.reflectionSubmittedAt='2026-12-01T01:00:00Z';latest.answers.reflection='Original final response';
+ storage.setItem('vl4.antibiotics.records.v1',JSON.stringify([latest]));storage.setItem('vl4.antibiotics.current.v1',JSON.stringify({...latest,version:8}));storage.setItem(CLOUD_BACKUP_KEY,JSON.stringify([record(latest.id,5)]));storage.setItem(CLOUD_QUEUE_KEY,'[]');
+ const originals=['vl4.antibiotics.records.v1','vl4.antibiotics.current.v1',CLOUD_BACKUP_KEY].map(k=>storage.getItem(k)),sent=[];
+ const sync=client({storage,transport:{save:async r=>{sent.push(r);return ack(r);}}});assert.equal(sync.pendingCount,1);assert.equal(sync.isConfirmed(latest),false);await sync.flush();assert.deepEqual(sent,[latest]);assert.equal(sync.isConfirmed(latest),true);assert.equal(sync.state.key,'synced');assert.deepEqual(originals,['vl4.antibiotics.records.v1','vl4.antibiotics.current.v1',CLOUD_BACKUP_KEY].map(k=>storage.getItem(k)));sync.dispose();
+});
+test('one failed inquiry cannot block another student final version from saving',async()=>{
+ const sent=[],sync=client({transport:{save:async r=>{sent.push(r.id);if(r.id==='blocked_student_01')throw Error('VERSION_CONFLICT');return ack(r);}}});await sync.enqueue(record('blocked_student_01'));const final=record('final_student_02',4);final.reflectionSubmittedAt='2026-12-01T01:00:00Z';await sync.enqueue(final);await assert.rejects(sync.flush(),/VERSION_CONFLICT/);assert.deepEqual(sent,['blocked_student_01','final_student_02']);assert.equal(sync.pendingCount,1);assert.equal(sync.isConfirmed(final),true);sync.dispose();
+});
+test('confirmation is tied to an inquiry and version, never to an earlier save or another student',async()=>{
+ const sync=client({transport:{save:async r=>ack(r)}});const first=record();await sync.enqueue(first);await sync.flush();assert.equal(sync.isConfirmed(first),true);assert.equal(sync.isConfirmed({...first,version:2}),false);assert.equal(sync.isConfirmed(record('another_student_01')),false);await sync.enqueue({...first,version:2});assert.equal(sync.isConfirmed({...first,version:2}),false);await sync.flush();assert.equal(sync.isConfirmed({...first,version:2}),true);sync.dispose();
+});
+test('recovery preserves corrupt source data and refuses ambiguous equal-version answers',()=>{
+ const storage=storageMock(),a=record('ambiguous_student_01',5),b={...a,answers:{reflection:'Different raw response'}};storage.setItem('vl4.antibiotics.records.v1',JSON.stringify([a]));storage.setItem('vl4.antibiotics.current.v1','damaged-original');storage.setItem(CLOUD_BACKUP_KEY,JSON.stringify([b]));const sync=client({storage});assert.equal(sync.pendingCount,0);assert(sync.recoveryIssues.some(i=>i.code==='LOCAL_VERSION_CONFLICT'));assert.equal(storage.getItem('vl4.antibiotics.current.v1'),'damaged-original');assert.equal(storage.getItem('vl4.antibiotics.records.v1'),JSON.stringify([a]));assert.equal(storage.getItem(CLOUD_BACKUP_KEY),JSON.stringify([b]));sync.dispose();
+});
+
+
+test('a timed-out bridge reconnects so a restored network can save without reloading',async()=>{
+ const listeners=new Map(),posted=[];let frame,frameCount=0;const host={location:{origin:'https://vl4.example.edu'},addEventListener:(n,f)=>listeners.set(n,f),removeEventListener:n=>listeners.delete(n)};
+ const document={body:{appendChild(){}},createElement:()=>{const window={parent:null};window.parent=window;frame={contentWindow:window,remove(){}};frameCount++;return frame;}};
+ const bridge=createCloudBridge(endpoint,{window:host,document,timeoutMs:25});
+ function ready(){const params=new URL(frame.src).searchParams;const source={parent:frame.contentWindow,postMessage:(message)=>posted.push({message,source})};listeners.get('message')({source,origin:'https://trusted-script.googleusercontent.com',data:{type:'VL4_READY',moduleId:MODULE_ID,channel:params.get('channel'),requestId:params.get('requestId')}});return source;}
+ const failed=assert.rejects(bridge.save(record()),/CLOUD_REQUEST_TIMEOUT/);ready();await failed;const retry=bridge.save(record());const source=ready();await setImmediate();assert.equal(frameCount,2);const request=posted.at(-1).message;listeners.get('message')({source,origin:'https://trusted-script.googleusercontent.com',data:{type:'VL4_RESPONSE',moduleId:MODULE_ID,channel:request.channel,requestId:request.requestId,ok:true,result:ack(record())}});assert.equal((await retry).saved,true);bridge.dispose();
+});

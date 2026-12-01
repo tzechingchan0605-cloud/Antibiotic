@@ -24520,6 +24520,15 @@ var L = {
   emailPH: pair("\u4F8B\u5982\uFF1Astudent@school.edu.hk", "e.g. student@school.edu.hk"),
   enter: pair("\u9032\u5165\u5BE6\u9A57\u5BA4 \u2192", "Enter laboratory \u2192"),
   loginNote: pair("\u6BCF\u6B21\u91CD\u65B0\u8F09\u5165\u8FD4\u56DE\u7A7A\u767D\u767B\u5165\u3002\u7B54\u6848\u5148\u5B58\u672C\u6A5F\uFF1B\u53EA\u6709\u6536\u5230\u96F2\u7AEF\u4FDD\u5B58\u78BA\u8A8D\u624D\u986F\u793A\u5DF2\u540C\u6B65\u3002\u6307\u5B9A\u6559\u5E2B\u96FB\u90F5\u53EA\u6703\u958B\u555F\u6559\u5E2B\u4ECB\u9762\uFF0C\u5168\u73ED\u8CC7\u6599\u53E6\u9700\u5BC6\u78BC\u3002", "Reloading returns to a blank login. Answers are saved locally first. \u201CSynced\u201D appears only after a save acknowledgement. The teacher email opens the teacher interface; class records require separate authentication."),
+  finalCloudSaved: pair("\u6700\u5F8C\u905E\u4EA4\u7684\u7B54\u6848\u5DF2\u7372\u96F2\u7AEF\u78BA\u8A8D\u4FDD\u5B58\u3002", "The cloud has confirmed that your final submitted answers are saved."),
+  finalCloudPending: pair("\u7B54\u6848\u5DF2\u905E\u4EA4\u4E26\u4FDD\u5B58\u5728\u672C\u6A5F\uFF0C\u6700\u5F8C\u7248\u672C\u6B63\u7B49\u5F85\u96F2\u7AEF\u4FDD\u5B58\u3002\u8ACB\u5148\u4FDD\u6301\u6B64\u9801\u9762\u958B\u555F\u3002", "Your submitted answers are saved on this device. The final version is awaiting cloud confirmation. Keep this page open for now."),
+  finalCloudFailed: pair("\u7B54\u6848\u5DF2\u905E\u4EA4\u4E26\u4FDD\u5B58\u5728\u672C\u6A5F\uFF0C\u4F46\u6700\u5F8C\u7248\u672C\u5C1A\u672A\u7372\u96F2\u7AEF\u78BA\u8A8D\u3002\u8ACB\u91CD\u8A66\u540C\u6B65\uFF0C\u4E26\u4FDD\u7559\u6B64\u700F\u89BD\u5668\u7684\u7DB2\u7AD9\u8CC7\u6599\u3002", "Your submitted answers are saved on this device, but the final version is not yet confirmed in the cloud. Retry syncing and retain this browser\u2019s site data."),
+  finalCloudUnconfigured: pair("\u7B54\u6848\u5DF2\u4FDD\u5B58\u5728\u672C\u6A5F\uFF1B\u96F2\u7AEF\u5C1A\u672A\u8A2D\u5B9A\uFF0C\u672A\u6709\u4E0A\u50B3\u78BA\u8A8D\u3002", "Answers are saved on this device; cloud collection is not configured and no upload is confirmed."),
+  retryFinalSync: pair("\u91CD\u8A66\u96F2\u7AEF\u4FDD\u5B58", "Retry cloud save"),
+  localBackupLimited: pair("\u5B8C\u6574\u7D00\u9304\u5DF2\u4FDD\u5B58\u5728\u672C\u6A5F\uFF0C\u4F46\u984D\u5916\u5099\u4EFD\u672A\u80FD\u66F4\u65B0\u3002\u8ACB\u5148\u78BA\u8A8D\u96F2\u7AEF\u540C\u6B65\u3002", "The complete record is saved on this device, but an additional local backup could not be updated. Check cloud sync before leaving."),
+  teacherCloudVersion: pair("\u672C\u6B21\u8B80\u53D6\u7684\u96F2\u7AEF\u8CC7\u6599\u7248\u672C\uFF1A", "Cloud record version read:"),
+  teacherLocalVersion: pair("\u672C\u6A5F\u8CC7\u6599\u7248\u672C\uFF1A", "Local record version:"),
+  teacherReportRefreshing: pair("\u6B63\u5728\u91CD\u65B0\u8B80\u53D6\u96F2\u7AEF\u8CC7\u6599\uFF0C\u8ACB\u7A0D\u5019\u2026\u2026", "Reloading cloud data; please wait\u2026"),
   teacherLoadPrompt: pair("\u4E0B\u8868\u76EE\u524D\u53EA\u5217\u51FA\u672C\u6A5F\u7D00\u9304\u3002\u9023\u7DDA\u8B80\u53D6\u5F8C\u624D\u986F\u793A\u5168\u73ED\u96F2\u7AEF\u7D00\u9304\u3002", "Only this device\u2019s records are currently shown. Load cloud records to view the class."),
   teacherCloudLoaded: pair("\u5DF2\u8B80\u53D6\u5168\u73ED\u96F2\u7AEF\u7D00\u9304", "Class cloud records loaded"),
   student: pair("\u5B78\u751F", "Student"),
@@ -24629,7 +24638,10 @@ function updatedTime(value, language2 = "zh") {
 function teacherRowsMarkup(records, language2 = "zh") {
   const tr2 = (key) => label(key, language2);
   if (!records.length) return `<tr><td colspan="7">${esc(tr2("emptyRecords"))}</td></tr>`;
-  return records.map((record) => {
+  return [...records].sort((a, b) => {
+    const x = Date.parse(a.savedAt), y = Date.parse(b.savedAt);
+    return (Number.isFinite(y) ? y : 0) - (Number.isFinite(x) ? x : 0);
+  }).map((record) => {
     const profile = record.profile || {}, accuracy = observationAccuracy(record);
     const status = record.reflectionSubmittedAt ? "complete" : record.submittedAt ? "reflection" : "in-progress";
     const phase = Number.isInteger(record.phase) && record.phase >= 1 && record.phase <= 4 ? record.phase : 1;
@@ -24639,7 +24651,7 @@ function teacherRowsMarkup(records, language2 = "zh") {
 }
 
 // paperwork/fingerprint.js
-var PAPER_FINGERPRINT = "a8f7ee24d928e969f2bebecd5b6fa8415693cfe23fa3da67f35c57c8c26a6920";
+var PAPER_FINGERPRINT = "a0cb7ea5f9c55e948cf0b59b2ebdbd6c4d3ef3190e751ef75cf935c0566b664c";
 
 // inquiry-content.js
 var VARIABLE_OPTIONS = [["disc", "vDisc"], ["sample", "vSample"], ["medium", "vMedium"], ["zone", "vZone"], ["strain", "vStrain"], ["distribution", "vDistribution"], ["preparation", "vPreparation"]];
@@ -26348,6 +26360,13 @@ function createCloudBridge(endpoint, options = {}) {
     }
     pending.clear();
   }
+  function resetConnection(code) {
+    clearTimeout(readyTimer);
+    failPending(code);
+    frame?.remove();
+    hostWindow.removeEventListener("message", onMessage);
+    frame = frameSource = frameOrigin = connection = void 0;
+  }
   function onMessage(event) {
     const message = event.data;
     if (disposed || !message || typeof message !== "object" || message.moduleId !== MODULE_ID2 || message.channel !== channel || !googleOrigin(event.origin)) return;
@@ -26402,6 +26421,7 @@ function createCloudBridge(endpoint, options = {}) {
       const timer = setTimeout(() => {
         pending.delete(requestId);
         reject(new Error("CLOUD_REQUEST_TIMEOUT"));
+        resetConnection("CLOUD_BRIDGE_RECONNECTED");
       }, timeoutMs);
       pending.set(requestId, { resolve, reject, timer });
       try {
@@ -26417,6 +26437,7 @@ function createCloudBridge(endpoint, options = {}) {
         pending.delete(requestId);
         clearTimeout(timer);
         reject(new Error("CLOUD_SEND_FAILED"));
+        resetConnection("CLOUD_BRIDGE_RECONNECTED");
       }
     });
   }
@@ -26452,7 +26473,7 @@ function createCloudSync({
 } = {}) {
   const enabled = Boolean(endpoint?.trim());
   let bridge = transport, active, retryTimer, failures = 0, disposed = false, currentStatus;
-  let queueError = false;
+  let queueError = false, recoveryIssues = [];
   function readQueue() {
     try {
       const queue = JSON.parse(storage.getItem(CLOUD_QUEUE_KEY) || "[]");
@@ -26472,14 +26493,61 @@ function createCloudSync({
       return 0;
     }
   }
-  function previouslyConfirmed() {
+  function localCandidates() {
+    const best = /* @__PURE__ */ new Map(), conflicts = /* @__PURE__ */ new Set(), issues = [];
+    for (const key of [CLOUD_BACKUP_KEY, KEYS.records, KEYS.current, CLOUD_QUEUE_KEY]) {
+      try {
+        const raw = storage.getItem(key);
+        if (raw === null) continue;
+        const parsed = JSON.parse(raw);
+        const records = key === KEYS.current ? parsed ? [parsed] : [] : parsed;
+        if (!Array.isArray(records)) throw new Error();
+        for (const record of records) {
+          if (!isStudentRecord(record)) continue;
+          const old = best.get(record.id);
+          if (!old || record.version > old.version) {
+            best.set(record.id, record);
+            conflicts.delete(record.id);
+          } else if (record.version === old.version && JSON.stringify(record) !== JSON.stringify(old)) conflicts.add(record.id);
+        }
+      } catch {
+        issues.push({ code: "LOCAL_SOURCE_UNREADABLE", source: key });
+      }
+    }
+    for (const id of conflicts) issues.push({ code: "LOCAL_VERSION_CONFLICT", id });
+    return { records: [...best.values()], conflicts, issues };
+  }
+  function isConfirmed(record) {
+    if (!enabled || !record || !Number.isSafeInteger(record.version) || record.version < 1) return false;
     try {
-      const backups = JSON.parse(storage.getItem(CLOUD_BACKUP_KEY) || "[]");
-      const confirmations = JSON.parse(storage.getItem(CLOUD_CONFIRMATION_KEY) || "{}");
-      return Array.isArray(backups) && backups.length > 0 && backups.every((record) => confirmations[record.id]?.endpoint === endpoint && confirmations[record.id]?.version >= record.version);
+      const entry = JSON.parse(storage.getItem(CLOUD_CONFIRMATION_KEY) || "{}")[record.id];
+      return entry?.endpoint === endpoint && Number.isSafeInteger(entry.version) && entry.version >= record.version;
     } catch {
       return false;
     }
+  }
+  function recoverLocal() {
+    const queue = readQueue(), sources = localCandidates();
+    recoveryIssues = sources.issues;
+    const next = queue.map(clone2);
+    let recoveredCount = 0;
+    for (const record of sources.records) {
+      if (sources.conflicts.has(record.id) || isConfirmed(record)) continue;
+      const index = next.findIndex((item) => item.id === record.id);
+      if (index < 0) {
+        next.push(clone2(record));
+        recoveredCount++;
+      } else if (next[index].version < record.version) {
+        next[index] = clone2(record);
+        recoveredCount++;
+      }
+    }
+    if (JSON.stringify(next) !== JSON.stringify(queue)) persist(CLOUD_QUEUE_KEY, next);
+    return { recoveredCount, pendingCount: next.length, issues: clone2(recoveryIssues) };
+  }
+  function previouslyConfirmed() {
+    const sources = localCandidates();
+    return sources.records.length > 0 && !sources.issues.length && sources.records.every(isConfirmed);
   }
   function report(key, error) {
     currentStatus = { key, pendingCount: count(), ...error ? { error } : {} };
@@ -26501,7 +26569,7 @@ function createCloudSync({
   }
   function scheduleRetry() {
     if (disposed || !enabled || retryTimer) return;
-    const delay = Math.min(6e4, retryBaseMs * 2 ** Math.min(failures - 1, 6));
+    const delay = Math.min(6e4, retryBaseMs * 2 ** Math.min(Math.max(0, failures - 1), 6));
     retryTimer = setTimeout(() => {
       retryTimer = void 0;
       flush().catch(() => {
@@ -26547,25 +26615,42 @@ function createCloudSync({
     clearTimeout(retryTimer);
     retryTimer = void 0;
     try {
-      for (let queue = readQueue(); queue.length && !disposed; queue = readQueue()) {
-        const record = queue[0];
+      recoverLocal();
+      const failed = /* @__PURE__ */ new Map(), attempted = /* @__PURE__ */ new Set();
+      while (!disposed) {
+        const blocked = new Set(recoveryIssues.filter((issue) => issue.code === "LOCAL_VERSION_CONFLICT").map((issue) => issue.id));
+        const eligible = readQueue().filter((item) => !blocked.has(item.id) && failed.get(item.id)?.version !== item.version);
+        const record = eligible.find((item) => !attempted.has(item.id)) || eligible[0];
+        if (!record) break;
+        attempted.add(record.id);
         report("syncing");
-        const ack = await getTransport().save(clone2(record));
-        if (!ack || ack.ok !== true || ack.saved !== true || ack.moduleId !== MODULE_ID2 || ack.id !== record.id || !Number.isSafeInteger(ack.acceptedVersion) || ack.acceptedVersion < record.version) throw new Error("SAVE_ACK_INVALID");
-        let confirmations;
         try {
-          const savedConfirmations = JSON.parse(storage.getItem(CLOUD_CONFIRMATION_KEY) || "{}");
-          if (!savedConfirmations || Array.isArray(savedConfirmations) || typeof savedConfirmations !== "object") throw new Error();
-          confirmations = Object.assign(/* @__PURE__ */ Object.create(null), savedConfirmations);
-        } catch {
-          throw new Error("LOCAL_CONFIRMATIONS_UNREADABLE");
+          const ack = await getTransport().save(clone2(record));
+          if (!ack || ack.ok !== true || ack.saved !== true || ack.moduleId !== MODULE_ID2 || ack.id !== record.id || !Number.isSafeInteger(ack.acceptedVersion) || ack.acceptedVersion < record.version) throw new Error("SAVE_ACK_INVALID");
+          let confirmations;
+          try {
+            const savedConfirmations = JSON.parse(storage.getItem(CLOUD_CONFIRMATION_KEY) || "{}");
+            if (!savedConfirmations || Array.isArray(savedConfirmations) || typeof savedConfirmations !== "object") throw new Error();
+            confirmations = Object.assign(/* @__PURE__ */ Object.create(null), savedConfirmations);
+          } catch {
+            throw new Error("LOCAL_CONFIRMATIONS_UNREADABLE");
+          }
+          const old = confirmations[record.id];
+          const version = Math.max(ack.acceptedVersion, old?.endpoint === endpoint && Number.isSafeInteger(old.version) ? old.version : 0);
+          confirmations[record.id] = { endpoint, version };
+          persist(CLOUD_CONFIRMATION_KEY, confirmations);
+          const latest = readQueue().filter((item) => item.id !== record.id || item.version > version);
+          persist(CLOUD_QUEUE_KEY, latest);
+          failed.delete(record.id);
+          confirmedCount++;
+        } catch (error) {
+          failed.set(record.id, { version: record.version, error });
         }
-        confirmations[record.id] = { endpoint, version: ack.acceptedVersion };
-        persist(CLOUD_CONFIRMATION_KEY, confirmations);
-        const latest = readQueue().filter((item) => item.id !== record.id || item.version > ack.acceptedVersion);
-        persist(CLOUD_QUEUE_KEY, latest);
-        confirmedCount++;
       }
+      const remaining = readQueue();
+      const unresolved = [...failed].find(([id]) => remaining.some((item) => item.id === id));
+      if (unresolved) throw unresolved[1].error;
+      if (recoveryIssues.length) throw new Error(recoveryIssues[0].code);
       failures = 0;
       report(count() ? "pending" : previouslyConfirmed() ? "synced" : "pending");
       return { enabled: true, pendingCount: count(), confirmedCount };
@@ -26581,6 +26666,15 @@ function createCloudSync({
     if (active) return active;
     active = runFlush().finally(() => {
       active = void 0;
+      if (enabled && autoFlush && !disposed) {
+        try {
+          recoverLocal();
+          if (count()) scheduleRetry();
+        } catch (error) {
+          report("error", error.message);
+          scheduleRetry();
+        }
+      }
     });
     return active;
   }
@@ -26622,12 +26716,22 @@ function createCloudSync({
       });
     }
   };
+  const onVisible = () => {
+    if (!globalThis.document?.hidden) onOnline();
+  };
+  globalThis.document?.addEventListener("visibilitychange", onVisible);
+  globalThis.window?.addEventListener("pageshow", onOnline);
   globalThis.window?.addEventListener("online", onOnline);
   globalThis.window?.addEventListener("storage", onStorage);
+  try {
+    recoverLocal();
+  } catch (error) {
+    recoveryIssues.push({ code: error.message });
+  }
   count();
   report(
-    queueError ? "error" : enabled ? count() || !previouslyConfirmed() ? "pending" : "synced" : "unconfigured",
-    queueError ? "LOCAL_QUEUE_UNREADABLE" : void 0
+    queueError || recoveryIssues.length ? "error" : enabled ? count() || !previouslyConfirmed() ? "pending" : "synced" : "unconfigured",
+    queueError ? "LOCAL_QUEUE_UNREADABLE" : recoveryIssues[0]?.code
   );
   if (enabled && autoFlush && count()) queueMicrotask(() => flush().catch(() => {
   }));
@@ -26636,6 +26740,11 @@ function createCloudSync({
     enqueue,
     flush,
     list,
+    recoverLocal,
+    isConfirmed,
+    get recoveryIssues() {
+      return clone2(recoveryIssues);
+    },
     get pendingCount() {
       return count();
     },
@@ -26645,6 +26754,8 @@ function createCloudSync({
     dispose() {
       disposed = true;
       clearTimeout(retryTimer);
+      globalThis.document?.removeEventListener("visibilitychange", onVisible);
+      globalThis.window?.removeEventListener("pageshow", onOnline);
       globalThis.window?.removeEventListener("online", onOnline);
       globalThis.window?.removeEventListener("storage", onStorage);
       bridge?.dispose?.();
@@ -26706,6 +26817,7 @@ var drawn = false;
 var animation = null;
 var saveTimer = null;
 var generation = 0;
+var teacherReadRequest = 0;
 var teacherProfile = null;
 var teacherPassword = "";
 var cloudRecords = null;
@@ -26739,6 +26851,7 @@ function cloudStatus(status) {
     $("#" + id).dataset.state = status.key;
   }
   $("#retryCloud").hidden = !CLOUD_ENDPOINT;
+  renderFinalCloudStatus();
 }
 var cloud = createCloudSync({ endpoint: CLOUD_ENDPOINT, status: cloudStatus });
 function toast(key) {
@@ -26761,12 +26874,12 @@ function answerTarget(id) {
 }
 function settleTime() {
   const n = performance.now();
-  if (state && !state.demo && !document.hidden) state.timing[state.phase] += Math.max(0, n - lastTime) / 1e3;
+  if (state && !state.demo && !state.reflectionSubmittedAt && !document.hidden) state.timing[state.phase] += Math.max(0, n - lastTime) / 1e3;
   lastTime = n;
 }
 function save() {
   clearTimeout(saveTimer);
-  if (!state || state.demo) return;
+  if (!state || state.demo) return !!state?.demo;
   settleTime();
   try {
     if (damaged.has(KEYS.records)) throw Error();
@@ -26774,17 +26887,23 @@ function save() {
     if (damaged.has(KEYS.records)) throw Error();
     state.version++;
     state.savedAt = nowISO();
-    const copy = clone(state);
-    const i = rows.findIndex((r) => r.id === state.id);
+    const copy = clone(state), i = rows.findIndex((r) => r.id === state.id);
     if (i < 0) rows.push(copy);
     else rows[i] = copy;
     localStorage.setItem(KEYS.records, JSON.stringify(rows));
-    localStorage.setItem(KEYS.current, JSON.stringify(copy));
-    $("#localStatus").textContent = t("localSaved");
+    let cacheSaved = true;
+    try {
+      localStorage.setItem(KEYS.current, JSON.stringify(copy));
+    } catch {
+      cacheSaved = false;
+    }
+    $("#localStatus").textContent = t(cacheSaved ? "localSaved" : "localBackupLimited");
     cloud.enqueue(copy).catch(() => cloudStatus({ key: "error" }));
+    return true;
   } catch {
     $("#localStatus").textContent = t("storageError");
     toast("storageError");
+    return false;
   }
 }
 function scheduleSave() {
@@ -26882,7 +27001,7 @@ function showLogin() {
   stopActivity();
   state = null;
   teacherPassword = "";
-  selectedRecord = null;
+  clearTeacherDetail();
   cloudRecords = null;
   teacherProfile = null;
   $("#teacherPassword").value = "";
@@ -27061,7 +27180,7 @@ function relabel() {
   }
   if ($("#teacherDialog").open) {
     renderTeacherRows();
-    if (selectedRecord) $("#teacherReport").innerHTML = renderReport(selectedRecord, language);
+    if (selectedRecord) renderTeacherDetail();
   }
   $("#rotateLeft").setAttribute("aria-label", `${t("rotate")} \u21B6`);
   $("#rotateRight").setAttribute("aria-label", `${t("rotate")} \u21B7`);
@@ -27073,6 +27192,7 @@ $$("[data-language]").forEach((b) => b.onclick = () => {
   relabel();
 });
 $("#retryCloud").onclick = () => cloud.flush().catch(() => toast("cloudError"));
+$("#retryFinalSync").onclick = () => cloud.flush().catch(() => toast("cloudError"));
 function currentPlate() {
   return state.plates[plateIndex];
 }
@@ -27212,7 +27332,11 @@ $("#confirmSubmit").onclick = () => {
   if (!state || state.submittedAt || !submissionComplete()) return;
   state.submittedAt = nowISO();
   log("inquiry_submitted");
-  save();
+  if (!save()) {
+    state.submittedAt = null;
+    log("inquiry_submit_failed");
+    return;
+  }
   $("#submitDialog").close();
   lockInquiry();
   renderLearning();
@@ -27224,6 +27348,19 @@ function lockInquiry() {
   $("#learningSection").hidden = false;
   if (state.phase === 3) renderBench();
 }
+function renderFinalCloudStatus() {
+  const notice = $("#finalSyncStatus"), retry = $("#retryFinalSync");
+  if (!notice || !retry) return;
+  const visible = !!state?.reflectionSubmittedAt && !state.demo;
+  notice.hidden = !visible;
+  retry.hidden = true;
+  if (!visible) return;
+  const confirmed = cloud.isConfirmed({ id: state.id, version: state.finalSaveVersion ?? state.version });
+  const key = !CLOUD_ENDPOINT ? "finalCloudUnconfigured" : confirmed ? "finalCloudSaved" : cloudState.key === "error" ? "finalCloudFailed" : "finalCloudPending";
+  notice.textContent = t(key);
+  notice.dataset.state = confirmed ? "synced" : cloudState.key === "error" ? "error" : "pending";
+  retry.hidden = confirmed || !CLOUD_ENDPOINT;
+}
 function renderLearning() {
   if (!state?.submittedAt) return;
   $("#learningSection").hidden = false;
@@ -27234,6 +27371,7 @@ function renderLearning() {
   $("#reflectionStatus").textContent = t(state.reflectionSubmittedAt ? "reflectionDone" : "reflectionPending");
   $("#completionStatus").textContent = t(state.reflectionSubmittedAt ? "reflectionDone" : "reflectionPending");
   $("#downloadPDF").disabled = !state.reflectionSubmittedAt;
+  renderFinalCloudStatus();
 }
 $("#saveReflection").onclick = () => {
   if (!state?.submittedAt || state.reflectionSubmittedAt) return;
@@ -27241,9 +27379,15 @@ $("#saveReflection").onclick = () => {
     guide("reflectionRequired", "#reflection");
     return;
   }
+  settleTime();
   state.reflectionSubmittedAt = nowISO();
+  state.finalSaveVersion = state.version + 1;
   log("reflection_submitted");
-  save();
+  if (!save()) {
+    state.reflectionSubmittedAt = null;
+    delete state.finalSaveVersion;
+    log("reflection_submit_failed");
+  }
   renderLearning();
 };
 $("#downloadPDF").onclick = () => {
@@ -27274,28 +27418,39 @@ $("#teacherDemo").onclick = () => {
   paperwork.close();
   begin(teacherProfile, true);
 };
+function clearTeacherDetail() {
+  selectedRecord = null;
+  $("#teacherDetail").hidden = true;
+  $("#teacherReport").innerHTML = "";
+  $("#teacherRecordVersion").textContent = "";
+}
+function renderTeacherDetail() {
+  if (!selectedRecord) return;
+  $("#teacherReport").innerHTML = renderReport(selectedRecord, language);
+  $("#teacherDetail").hidden = false;
+  $("#teacherPDF").disabled = !selectedRecord.reflectionSubmittedAt;
+  $("#teacherRecordVersion").textContent = `${t(cloudRecords !== null ? "teacherCloudVersion" : "teacherLocalVersion")} ${selectedRecord.version ?? 0} \xB7 ${t("updated")} ${updatedTime(selectedRecord.savedAt, language)} \xB7 ${t("recordId")} ${selectedRecord.id}`;
+}
 async function readClass() {
-  const g = generation;
+  const g = generation, request = ++teacherReadRequest;
   const entered = $("#teacherPassword").value;
   $("#teacherPassword").value = "";
   if (entered) teacherPassword = entered;
   setDashboardStatus("cloudSyncing");
+  if (selectedRecord) $("#teacherRecordVersion").textContent = t("teacherReportRefreshing");
   try {
     const rows = await cloud.list(teacherPassword);
-    if (g !== generation || !teacherProfile) throw Error("ACCOUNT_CHANGED");
+    if (g !== generation || !teacherProfile || request !== teacherReadRequest) return null;
     cloudRecords = rows;
     setDashboardStatus("teacherCloudLoaded", rows.length);
     renderTeacherRows();
     return rows;
   } catch {
-    if (g === generation && teacherProfile) {
-      cloudRecords = null;
-      selectedRecord = null;
-      $("#teacherDetail").hidden = true;
-      $("#teacherReport").innerHTML = "";
-      setDashboardStatus("cloudReadFailed");
-      renderTeacherRows();
-    }
+    if (g !== generation || !teacherProfile || request !== teacherReadRequest) return null;
+    cloudRecords = null;
+    clearTeacherDetail();
+    setDashboardStatus("cloudReadFailed");
+    renderTeacherRows();
     throw Error("CLASS_READ_FAILED");
   }
 }
@@ -27304,7 +27459,7 @@ $("#refreshCloud").onclick = () => readClass().catch(() => {
 $("#exportExcel").onclick = async () => {
   try {
     const rows = await readClass();
-    await downloadWorkbook(rows);
+    if (rows) await downloadWorkbook(rows);
   } catch {
     setDashboardStatus("cloudReadFailed");
   }
@@ -27314,11 +27469,27 @@ function renderTeacherRows() {
   if (status.dataset.statusKey) setDashboardStatus(status.dataset.statusKey, status.dataset.statusCount === "" ? void 0 : Number(status.dataset.statusCount));
   const rows = cloudRecords ?? studentRecords();
   $("#teacherRows").innerHTML = teacherRowsMarkup(rows, language);
-  $$("[data-view]").forEach((b) => b.onclick = () => {
-    selectedRecord = clone(rows.find((r) => r.id === b.dataset.view));
-    $("#teacherReport").innerHTML = renderReport(selectedRecord, language);
-    $("#teacherDetail").hidden = false;
-    $("#teacherPDF").disabled = !selectedRecord.reflectionSubmittedAt;
+  if (selectedRecord) {
+    const latest = rows.find((r) => r.id === selectedRecord.id);
+    if (latest) {
+      selectedRecord = clone(latest);
+      renderTeacherDetail();
+    } else clearTeacherDetail();
+  }
+  $$("[data-view]").forEach((b) => b.onclick = async () => {
+    const id = b.dataset.view, g = generation;
+    try {
+      const latest = cloudRecords !== null ? await readClass() : studentRecords();
+      if (!latest || g !== generation || !teacherProfile) return;
+      const record = latest.find((r) => r.id === id);
+      if (!record) {
+        clearTeacherDetail();
+        return;
+      }
+      selectedRecord = clone(record);
+      renderTeacherDetail();
+    } catch {
+    }
   });
   $("#exportExcel").disabled = !CLOUD_ENDPOINT;
   $("#refreshCloud").disabled = !CLOUD_ENDPOINT;
@@ -27335,7 +27506,7 @@ window.addEventListener("beforeunload", (e) => {
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     const n = performance.now();
-    if (state && !state.demo) state.timing[state.phase] += Math.max(0, n - lastTime) / 1e3;
+    if (state && !state.demo && !state.reflectionSubmittedAt) state.timing[state.phase] += Math.max(0, n - lastTime) / 1e3;
     lastTime = n;
     save();
   } else lastTime = performance.now();
@@ -27345,7 +27516,7 @@ setInterval(() => {
     $("#activeTime").textContent = "";
     return;
   }
-  const total = Object.values(state.timing).reduce((a, b) => a + b, 0) + (document.hidden ? 0 : Math.max(0, performance.now() - lastTime) / 1e3);
+  const total = Object.values(state.timing).reduce((a, b) => a + b, 0) + (document.hidden || state.reflectionSubmittedAt ? 0 : Math.max(0, performance.now() - lastTime) / 1e3);
   $("#activeTime").textContent = `${t("time")} \xB7 ${(total / 60).toFixed(1)} ${t("minutes")}`;
 }, 1e3);
 $("#loginDialog").addEventListener("cancel", (e) => e.preventDefault());

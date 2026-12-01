@@ -281,3 +281,21 @@ The Learning points heading is enlarged and the Learning review notes heading re
 Current PDF/XLSX exports include the five MC answers and selected conclusion, with no chart or extension section. `analysisVersion: 2` identifies the revised draft rubric: 23 points, with seven manual fields and five one-point MC tasks; it does not penalise removed tasks. Legacy records retain their original answers, chart, extension and 32-point rubric. Mixed-version exports use separate scoring sheets. Rendering and exporting do not rewrite stored records, first/latest readings, original plans or event history.
 
 Validation: all 56 Node tests and the complete 16-case Chromium browser suite passed. After the English diagram-numeral adjustment, the complete student inquiry/bilingual-PDF and new MC/conclusion desktop/mobile checks passed again (2 focused cases). Real XLSX files were inspected, including mixed-version score sheets, pending/manual formulas and retained evidence. Final bundle: `app.bundle.453d7ed437d3.js`. These are local/isolated checks, not a verification of the deployed GitHub Pages site or a live Google collector.
+
+
+## 2026-12-01 — fresh teacher reports and final-answer cloud confirmation
+
+Reproduced a stale-view defect with an isolated collector: the class list contained the final answer while the open read-only report retained an earlier selected-record clone. Refresh now rebinds that report; View performs a fresh authenticated class read; late older requests cannot replace newer responses. Closing/reopening the teacher session clears old report content. The report identifies its read version, saved time and inquiry ID. No records are merged by email.
+
+Final submission records the version requiring confirmation and separately displays pending/error/confirmed cloud status with retry. Startup/online/page-return recovery requeues the highest unambiguous durable local snapshot without rewriting original/current/backup records. One failed inquiry no longer blocks others. Transport timeout resets its iframe for retry. Primary local-save failure leaves submission editable; secondary current-cache failure cannot prevent enqueue of an already durable record. Active learning time stops at final reflection submission.
+
+Validation on the final build `app.bundle.1796c19aa64b.js`:
+
+- 77 Node tests passed, including durable local recovery, per-record acknowledgments, queue isolation, timeout reconnection and three read-only original-XLSX recovery cases.
+- All 25 browser cases passed before the final login-clearing/timing refinements; the final 11-case targeted run passed afterward. It covered fresh selected reports, View without manual refresh, out-of-order replies, teacher relogin, actual offline final submission/reload/resend, desktop/mobile materials, language switching, stale/corrupt materials and no-write demonstration behavior.
+- The final offline browser case preserved the exact final answer, original snapshot, design and timing; teacher reads displayed that recovered answer. Every Google request was locally mocked or blocked; no synthetic production writes occurred.
+- A final one-case offline workflow rerun also passed with 390 px captures of the final-save notice and refreshed teacher version panel; both were visually inspected with no horizontal overflow.
+- Real PDF/DOCX validation passed for all ten generated materials (24 PDF pages): pagination, fonts, identity fields, red/blue styling, physical diagram measurements and checksums. Paper version remains 12; only source fingerprints/file checksums changed because shared application sources changed.
+- Real XLSX recalculation checks passed: zero, maximum 29, blank and invalid negative/overflow/fraction/text/numeric-text cases. Existing rubric versions, formulas and scoring are unchanged by this storage/display fix.
+
+The private recovery utility validates original collector payload chunks, indexed metadata and SHA-256, reports newer unindexed batches as candidates, and excludes ambiguous/broken records. Tests prove the source XLSX remains unchanged. No real student spreadsheet or authenticated production class response was available during this verification; these checks do not establish that every real student's final answer is already recovered. See [record recovery](record-recovery.md).

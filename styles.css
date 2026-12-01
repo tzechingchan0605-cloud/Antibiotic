@@ -595,3 +595,9 @@ dialog::backdrop { background: #17392dcc; backdrop-filter: blur(5px); }
 .teacher-accuracy, .teacher-duration, .teacher-updated { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .teacher-table .teacher-view { min-height: 34px; padding: 6px 10px; font-size: 12px; }
 .submit-reflection-emphasis { color: #b91c1c; background: #fff; border-radius: 3px; padding: 0 .15em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+
+#finalSyncStatus { max-width: 640px; padding: 10px 12px; border: 1px solid #e7ce9f; border-radius: 8px; background: #fff6df; color: #79551d; font-size: 13px; font-weight: 700; }
+#finalSyncStatus[data-state="synced"] { border-color: #abd4c6; background: #e8f7ef; color: #16654e; }
+#finalSyncStatus[data-state="error"] { border-color: #dfb0a8; background: #fff0ea; color: #9c3528; }
+
+#teacherRecordVersion { overflow-wrap: anywhere; }

@@ -73,3 +73,8 @@ Live validation remains outstanding. After obtaining a new VL4 `/exec`, use a **
 本文件不要求分享教師密碼。正式部署只能由擁有者在 Google 帳戶內完成；此交付沒有代為部署或宣稱跨裝置 Google 收集已成功。
 
 No sharing of the teacher password is required. The owner must complete deployment within their own Google account; this delivery does not claim that live cross-device Google collection has already succeeded.
+
+
+## 最後版本／報告仍舊時
+
+先參照[紀錄恢復流程](record-recovery.md)。2026-12-01修正已開啟報告未隨重新讀取更新、讀取回覆次序及離開教師介面仍留舊報告的問題。網站會顯示本次讀取的資料版本；查看紀錄會重新讀取。沿用現有save/list收集介面及既有密碼，不需重設試算表才能套用網站修正。若真的缺少雲端 payload，才按原瀏覽器補傳及原始試算表核對處理。

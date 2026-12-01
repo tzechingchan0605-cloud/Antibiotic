@@ -29,7 +29,7 @@ export function updatedTime(value,language='zh'){
 export function teacherRowsMarkup(records,language='zh'){
  const tr=key=>label(key,language);
  if(!records.length)return `<tr><td colspan="7">${esc(tr('emptyRecords'))}</td></tr>`;
- return records.map(record=>{
+ return [...records].sort((a,b)=>{const x=Date.parse(a.savedAt),y=Date.parse(b.savedAt);return (Number.isFinite(y)?y:0)-(Number.isFinite(x)?x:0);}).map(record=>{
   const profile=record.profile||{},accuracy=observationAccuracy(record);
   const status=record.reflectionSubmittedAt?'complete':record.submittedAt?'reflection':'in-progress';
   const phase=Number.isInteger(record.phase)&&record.phase>=1&&record.phase<=4?record.phase:1;

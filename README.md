@@ -57,6 +57,14 @@ The dashboard provides class-cloud Excel export only; local Excel export and JSO
 
 The current R4 rubric totals **29 points** (reflection has 8 marks and no longer requires a reading/data citation); R3 retains 29 points with its citation criterion; R2 retains **23 points**, with five MC questions at 1 point each and six manual marking cells. Removed chart and question tasks no longer contribute to the current score. Legacy records retain their original **32-point** rubric; totals from the two versions are not directly comparable. Required manual scores remain blank/待評 until assessed; entering 0 is different from leaving a blank. The total is gated by all required manual scores and reflection submission. Hypothesis outcome, choosing three repeats, operation speed/count, time and completion are not automatic ability scores. The rubric requires trial teaching and cross-module calibration; see [rubric](docs/rubric.md).
 
+## Latest cloud records and recovery
+
+Teacher refresh now updates the open report as well as the list, and every cloud “View record” rereads the class before opening. Late replies from superseded reads are ignored, old reports clear on account changes, and each report shows its data version/source/time. Records are sorted by saved time without merging distinct inquiry IDs.
+
+Final reflection records carry `finalSaveVersion`. The final-answer cloud notice requires a matching inquiry/version acknowledgment; completing the learning task alone does not establish a cloud save. Local retry recovery checks existing records/current/backups/queue without rewriting original answers. Separate failed records no longer block each other; timed-out transports reconnect. A failed secondary cache does not prevent queuing an already durable record, and submission does not lock as successful when primary local saving fails.
+
+See [record recovery](docs/record-recovery.md) for safe original-browser retry and a read-only XLSX recovery tool. Actual student recovery requires the real cloud data or original collector workbook; test fixtures are not recovered student records.
+
 ## Google collection backend
 
 **The frontend uses its own VL4 Apps Script deployment in `cloud-config.js`.** Cloud class reads still require the teacher password and a complete paginated read. Automated tests substitute an isolated collector and never write to the live student endpoint; this is not a claim that live collector permissions or existing student data have been audited.
@@ -87,15 +95,15 @@ VL仍先探究，提交後揭示學習重點／反思，反思提交才解鎖學
 新探究保留analysisVersion2，使用rubricVersion4及taskVersion VL4-reflection-no-citation-6；最後題刪除引用讀數／數據要求，首範疇改評樣本判斷，其餘選擇、繁殖、遺傳及比例／效果機制不變。反思8分、總29分不變。舊R3／29、R2／23及歷史32分保留當時規準與獨立評分表。R3／R4六人工欄只接受整數，公式拒絕無效貼入；空白待評、0已評零分。紙本有作答機會的24分不能直接與VL29分換算。**舊下載Excel不會自動更新，須重新匯出**，先保存已評版本。
 
 <!-- paper-summary:start -->
-WS4 v12 · 4ff73257468c
+WS4 v12 · ce086264087f
 
 | 教材 | 頁數（中／英） | 繁中 | English |
 | --- | ---: | --- | --- |
-| 完整學生 PDF | 4 | [下載](paperwork/generated/VL4_studentPDF_zh_v12_4ff73257468c.pdf) | [Download](paperwork/generated/VL4_studentPDF_en_v12_4ff73257468c.pdf) |
-| 完整學生 Word | 4 | [下載](paperwork/generated/VL4_studentWord_zh_v12_4ff73257468c.docx) | [Download](paperwork/generated/VL4_studentWord_en_v12_4ff73257468c.docx) |
-| 完整連答案 PDF | 4 | [下載](paperwork/generated/VL4_answersPDF_zh_v12_4ff73257468c.pdf) | [Download](paperwork/generated/VL4_answersPDF_en_v12_4ff73257468c.pdf) |
-| 完整連答案 Word | 4 | [下載](paperwork/generated/VL4_answersWord_zh_v12_4ff73257468c.docx) | [Download](paperwork/generated/VL4_answersWord_en_v12_4ff73257468c.docx) |
-| D 教師指引、配對及評分 | 4 | [下載](paperwork/generated/VL4_D_zh_v12_4ff73257468c.pdf) | [Download](paperwork/generated/VL4_D_en_v12_4ff73257468c.pdf) |
+| 完整學生 PDF | 4 | [下載](paperwork/generated/VL4_studentPDF_zh_v12_ce086264087f.pdf) | [Download](paperwork/generated/VL4_studentPDF_en_v12_ce086264087f.pdf) |
+| 完整學生 Word | 4 | [下載](paperwork/generated/VL4_studentWord_zh_v12_ce086264087f.docx) | [Download](paperwork/generated/VL4_studentWord_en_v12_ce086264087f.docx) |
+| 完整連答案 PDF | 4 | [下載](paperwork/generated/VL4_answersPDF_zh_v12_ce086264087f.pdf) | [Download](paperwork/generated/VL4_answersPDF_en_v12_ce086264087f.pdf) |
+| 完整連答案 Word | 4 | [下載](paperwork/generated/VL4_answersWord_zh_v12_ce086264087f.docx) | [Download](paperwork/generated/VL4_answersWord_en_v12_ce086264087f.docx) |
+| D 教師指引、配對及評分 | 4 | [下載](paperwork/generated/VL4_D_zh_v12_ce086264087f.pdf) | [Download](paperwork/generated/VL4_D_en_v12_ce086264087f.pdf) |
 <!-- paper-summary:end -->
 
 見[生成與部署](paperwork/README.md)、[教學大綱](SYLLABUS.md)、[評分與版本](docs/rubric.md)。教材預覽／下載不改學生答案、圖像、事件、計時、雲端佇列或Excel。不新增Apps Script。

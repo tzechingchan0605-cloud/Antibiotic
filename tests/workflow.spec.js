@@ -4,7 +4,9 @@ import { test, expect } from '@playwright/test';
 test.beforeEach(async ({ context }) => {
   await context.route('https://script.google.com/**', route => route.abort('blockedbyclient'));
 });
-import { mkdir, stat } from 'node:fs/promises';
+import { mkdir, stat, readFile } from 'node:fs/promises';
+import {collector,installIsolatedRoutes,ENDPOINT,APP_ORIGIN} from './fixtures/cloud-collector.mjs';
+import {CLOUD_ENDPOINT} from '../cloud-config.js';
 
 const RECORDS = 'vl4.antibiotics.records.v1';
 const CURRENT = 'vl4.antibiotics.current.v1';
@@ -690,4 +692,17 @@ test('damaged local student records are retained instead of silently overwritten
 
 test('missing design answers and unsaved setup guide students to the relevant control',async({page})=>{
  await page.goto('/');await login(page);await planInvestigation(page,{guidance:true});
+});
+
+
+test('final submission waits for its own cloud acknowledgment and recovers after an offline reload',async({browser})=>{
+ test.setTimeout(120000);const service=collector();const source=await readFile(new URL('../app.bundle.js',import.meta.url),'utf8');const bundle=source.replace(`var CLOUD_ENDPOINT = ${JSON.stringify(CLOUD_ENDPOINT)};`,`var CLOUD_ENDPOINT = ${JSON.stringify(ENDPOINT)};`);const context=await browser.newContext({baseURL:APP_ORIGIN});await installIsolatedRoutes(context,service,bundle);const page=await context.newPage();
+ try{
+  await page.goto('/');await login(page);await planInvestigation(page);for(let i=0;i<3;i++)await preparePlate(page,i);await analyseInvestigation(page);await expect(page.locator('#cloudStatus')).toHaveAttribute('data-state','synced');
+  const inquiry=await current(page);expect(service.records.get(inquiry.id).submittedAt).toBeTruthy();expect(service.records.get(inquiry.id).reflectionSubmittedAt).toBeNull();service.failSaves=true;
+  await page.locator('#reflection').fill('FINAL OFFLINE RESPONSE: resistant bacteria survive, reproduce and pass resistance to offspring.');await page.locator('#saveReflection').click();await expect(page.locator('#reflection')).toBeDisabled();await expect(page.locator('#finalSyncStatus')).toHaveAttribute('data-state','error');await expect(page.locator('#finalSyncStatus')).toContainText('尚未獲雲端確認');await expect(page.locator('#retryFinalSync')).toBeVisible();expect(service.records.get(inquiry.id).reflectionSubmittedAt).toBeNull();
+  await page.setViewportSize({width:390,height:844});await page.locator('#finalSyncStatus').scrollIntoViewIfNeeded();await assertNoOverflow(page);await screenshot(page,'artifacts/vl4-final-cloud-pending-mobile.png');await page.setViewportSize({width:1280,height:900});
+  const final=await current(page);expect(final.finalSaveVersion).toBeGreaterThan(inquiry.version);service.failSaves=false;await page.reload();await expect(page.locator('#loginDialog')).toBeVisible();await expect.poll(()=>service.records.get(inquiry.id)?.answers.reflection).toBe(final.answers.reflection);const recovered=service.records.get(inquiry.id);expect(recovered.reflectionSubmittedAt).toBe(final.reflectionSubmittedAt);expect(recovered.original).toEqual(final.original);expect(recovered.design).toEqual(final.design);expect(recovered.timing).toEqual(final.timing);expect(recovered.version).toBeGreaterThanOrEqual(final.finalSaveVersion);await expect(page.locator('#loginCloudStatus')).toHaveAttribute('data-state','synced');
+  await login(page,{name:'Teacher',className:'Teacher',email:'tzechingchan0605@gmail.com'});await page.locator('#teacherPassword').fill(service.password);await page.locator('#refreshCloud').click();await expect(page.locator(`#teacherRows [data-view="${inquiry.id}"]`)).toBeVisible();await page.locator(`#teacherRows [data-view="${inquiry.id}"]`).click();await expect(page.locator('#teacherReport')).toContainText(final.answers.reflection);await expect(page.locator('#teacherRecordVersion')).toContainText('雲端資料版本');await page.setViewportSize({width:390,height:844});await page.locator('#teacherRecordVersion').scrollIntoViewIfNeeded();await assertNoOverflow(page);await screenshot(page,'artifacts/vl4-latest-cloud-report-mobile.png');expect(service.blockedExternal).toEqual([]);
+ }finally{await context.close();}
 });
