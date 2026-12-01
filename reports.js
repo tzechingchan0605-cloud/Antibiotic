@@ -3,7 +3,7 @@ import ExcelJS from 'exceljs';
 import {clearZoneDiameter} from './model.js';
 import { L } from './i18n.js';
 import {glossEnglish,fitEnglishDiagramLabels} from './english-glossary.js';
-import { scoreColumnsFor,rubricRowsFor,assessmentLabel, SAMPLE_IDS, TOLERANCES, VARIABLE_REFERENCE, controlVariableReference, ASSUMPTION_REFERENCE, SCORE_COLUMNS, RUBRIC_ROWS, CURRENT_SCORE_COLUMNS, CURRENT_RUBRIC_ROWS, actualReplicates, finiteNumber, objectiveChecks, readingCheck, studentMean, meanCheck, graphCheck, conclusionChecks, automaticScores } from './rubric.js';
+import { scoreColumnsFor,rubricRowsFor,assessmentLabel, SAMPLE_IDS, TOLERANCES, VARIABLE_REFERENCE, controlVariableReference, ASSUMPTION_REFERENCE, SCORE_COLUMNS, RUBRIC_ROWS, CURRENT_SCORE_COLUMNS, CURRENT_RUBRIC_ROWS, actualReplicates, finiteNumber, objectiveChecks, readingCheck, studentMean, meanCheck, graphCheck, conclusionChecks, automaticScores, validManualScore } from './rubric.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 const tr = (language, zh, en) => language === 'en' ? glossEnglish(en) : zh;
@@ -224,6 +224,16 @@ function reportConclusion(record,language){
  const reference=submitted?`<p class="reference">${tr(language,'參考有效樣本：','Reference effective samples: ')}${esc(checks.effective.join('、'))}。${tr(language,'按你的讀數計算的排序：','Ranking calculated from your readings: ')}${checks.reference?esc([...checks.reference,...Array(4-checks.reference.length).fill(L.notApplicable[i])].join(' ＞ ')):tr(language,'資料不足','Insufficient data')}。${tr(language,'平均值相同時接受任一先後次序。','Either order is accepted for equal means.')}</p>`:'';
  return `<div class="answer"><h3>3. ${esc(tr(language,...L.resultConclusion))}</h3><p class="student-answer">${esc(tr(language,...L.conclusionContext))}${esc(answerDisplay('effectiveSamples',a.effectiveSamples,language))}${esc(tr(language,...L.conclusionEffective))} ${mark(checks.samples)}</p><p>${esc(tr(language,...L.conclusionRanking))}</p><p class="student-answer">${CONCLUSION_FIELDS.slice(1).map(field=>esc(answerDisplay(field,a[field],language))).join(' ＞ ')} ${mark(checks.order)}</p>${reference}</div>`;
 }
+// Read-only submitted evidence for verified reflection recovery; no reference answers.
+export function renderSubmissionAnswers(record,language='zh'){
+ const t=(zh,en)=>tr(language,zh,en),a=record.answers||{},fields=currentAnalysis(record)?CURRENT_ANSWER_FIELDS:ANSWER_FIELDS;
+ const answers=fields.filter(([id])=>id!=='reflection').map(([id])=>reportAnswer(record,id,a[id],language,false)).join('');
+ const initial=record.original?.answers||{},original=Object.keys(initial).filter(id=>fields.some(([key])=>key===id)&&id!=='reflection').map(id=>reportAnswer(record,id,initial[id],language,false)).join('');
+ const reading=value=>`${value?.visible==='yes'?t('有','Yes'):value?.visible==='no'?t('無','No'):'—'} / ${finiteNumber(value?.value)??'—'}`;
+ const rows=(record.plates||[]).flatMap(plate=>SAMPLE_IDS.map(sample=>{const r=record.measurements?.[plate.id]?.[sample]||{};return `<tr><td>${esc(plate.id)}</td><td>${esc(sampleName(sample,language))}</td><td>${esc(reading(r.first))}</td><td>${esc(reading(r.last||r))}</td></tr>`;})).join('');
+ const image=record.design?.image||'';
+ return `<article class="vl4-report"><h3>${t('原始答案快照','Original answer snapshot')}</h3>${original||'—'}<h3>${t('已遞交的探究答案','Submitted inquiry answers')}</h3>${answers}${imagePattern.test(image)?`<img class="design-image" src="${esc(image)}" alt="${t('已保存的裝置設計','Saved setup design')}">`:''}<div class="plate-grid">${(record.plates||[]).filter(p=>p.result).map(p=>reportPlate(p,language)).join('')}</div><div class="table-wrap"><table><thead><tr>${[t('瓊脂板','Plate'),t('樣本','Sample'),t('首次：圈／mm','First: zone/mm'),t('最後：圈／mm','Latest: zone/mm')].map(v=>`<th>${v}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div><p>${t('已提交的平均值（mm）','Submitted means (mm)')}：${SAMPLE_IDS.map(id=>`${esc(sampleName(id,language))} ${esc(record.means?.[id]??'—')}`).join('；')}</p></article>`;
+}
 export function renderReport(record, language = 'zh') {
   language = language === 'en' ? 'en' : 'zh';
   const a = record.answers || {}, original = record.original || {}, first = { ...original.answers, plannedReplicates: original.plannedReplicates ?? original.answers?.plannedReplicates, plannedReplicateReason: original.plannedReplicateReason ?? original.answers?.plannedReplicateReason };
@@ -377,7 +387,7 @@ export async function buildWorkbook(inputRecords) {
     const validManual=guards.join(',');
     for(const column of columns){
       const current=cell(column.id);
-      if(column.manual){current.value=null;current.dataValidation={type:[3,4].includes(record.rubricVersion)?'whole':'decimal',operator:'between',allowBlank:true,formulae:[0,column.max],showInputMessage:true,promptTitle:'教師人工評分',prompt:`空白＝待評；有效範圍 0–${column.max}；R3／R4只接受整數。`,showErrorMessage:true,errorStyle:'stop',errorTitle:'分數超出範圍',error:`請輸入 0–${column.max} 的數值，或保持空白。`};}
+      if(column.manual){const imported=record.teacherAssessment?.manual?.[column.id];current.value=validManualScore(imported,column,record)?imported:null;current.dataValidation={type:[3,4].includes(record.rubricVersion)?'whole':'decimal',operator:'between',allowBlank:true,formulae:[0,column.max],showInputMessage:true,promptTitle:'教師人工評分',prompt:`空白＝待評；有效範圍 0–${column.max}；R3／R4只接受整數。`,showErrorMessage:true,errorStyle:'stop',errorTitle:'分數超出範圍',error:`請輸入 0–${column.max} 的數值，或保持空白。`};}
       if(column.formula){
         const dependencies=column.formula.map(ref);
         let formula=`IF(COUNT(${dependencies.join(',')})=${dependencies.length},ROUND(SUM(${dependencies.join(',')}),2),"待評")`;
@@ -387,6 +397,18 @@ export async function buildWorkbook(inputRecords) {
       if(column.id==='marking') current.value={formula:`IF(AND(COUNT(${manual.join(',')})=${manual.length},${validManual},D${scoreRow.number}="已完成"),"評分完成","待教師評分／學生未完成")`,result:'待教師評分／學生未完成'};
       if(column.max!==undefined)addScoreColor(scores,current,column.max);
       if(column.manual)scores.addConditionalFormatting({ref:current.address,rules:[{type:'expression',formulae:[`AND(NOT(ISBLANK(${current.address})),NOT(${guards[manualColumns.indexOf(column)]}))`],style:{fill:{type:'pattern',pattern:'solid',fgColor:{argb:'FFFFC7CE'}}}}]});
+    }
+    // Authenticated teacher imports survive re-export; no score is inferred from a missing reflection.
+    const assessment=record.teacherAssessment;
+    if(assessment&&['graded','ungraded'].includes(assessment.state)){
+      const overall=cell('overall');
+      if(assessment.state==='graded'&&typeof assessment.total==='number'&&Number.isFinite(assessment.total)&&assessment.total>=0&&assessment.total<=columns.find(c=>c.id==='overall').max){
+        // Preserve the teacher's recorded total even where its original component cells were not supplied.
+        // A numeric imported total is explicitly annotated, rather than invented from missing components.
+        overall.value={formula:`IF(AND(${manualColumns.map(c=>`OR(ISBLANK(${ref(c.id)}),${guards[manualColumns.indexOf(c)]})`).join(',')}),${assessment.total},"無效評分")`,result:assessment.total};overall.note='原已評改Excel總分（按原紀錄ID匯入）；補交反思保留原分數。若需重新評分，請按當時rubric另行評改。';
+        cell('marking').value={formula:`IF(ISNUMBER(${ref('overall')}),"已匯入原總分；補交後可重新評改","分項無效")`,result:'已匯入原總分；補交後可重新評改'};
+      }
+      for(const column of manualColumns)if(assessment.manual?.[column.id]!==null&&assessment.manual?.[column.id]!==undefined)cell(column.id).note='按原紀錄ID從教師Excel匯入，保留原評分。';
     }
     for(const event of record.events||[])addDataRow(events,[record.id,profile.name,'探究',event.type,dateText(event.at),event.phase??'',JSON.stringify(safeEventDetails(event.details??event))]);
     for(const plate of record.plates||[])for(const event of plate.operations||[])addDataRow(events,[record.id,profile.name,plate.id,event.type||'plate_operation',event.at?dateText(event.at):'',3,JSON.stringify(safeEventDetails(event))]);

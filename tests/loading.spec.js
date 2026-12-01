@@ -45,7 +45,7 @@ test('GitHub Pages loads the matching versioned bundle despite a stale unversion
   const requested = await publishedFiles(page);
   await page.goto(address);
   await expect(page.locator('#loginDialog')).toBeVisible();
-  await expect(page.locator('#loginForm button[type="submit"]')).toHaveText('進入實驗室 →');
+  await expect(page.locator('#loginForm button[type="submit"]')).toHaveText('開始探究');
   await expect(page.locator('#startupPanel')).toHaveCount(0);
   expect(requested.some(file => /^app\.bundle\.[a-f0-9]{12}\.js$/.test(file))).toBe(true);
   expect(requested).not.toContain('app.bundle.js');

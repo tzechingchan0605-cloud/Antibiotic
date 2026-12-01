@@ -299,3 +299,21 @@ Validation on the final build `app.bundle.1796c19aa64b.js`:
 - Real XLSX recalculation checks passed: zero, maximum 29, blank and invalid negative/overflow/fraction/text/numeric-text cases. Existing rubric versions, formulas and scoring are unchanged by this storage/display fix.
 
 The private recovery utility validates original collector payload chunks, indexed metadata and SHA-256, reports newer unindexed batches as candidates, and excludes ambiguous/broken records. Tests prove the source XLSX remains unchanged. No real student spreadsheet or authenticated production class response was available during this verification; these checks do not establish that every real student's final answer is already recovered. See [record recovery](record-recovery.md).
+
+
+## 2026-12-01 — verified missing-reflection submissions
+
+Added the existing-form choice, registered-mailbox verification, authenticated same-ID reflection patch, score-aware selection and teacher marked-XLSX import. The selected original submission, latest submission time, score coverage, original evidence and existing learning points are shown together; a personal-record checkbox gates reflection editing. Existing completed reflections are read-only. Recovery views omit reference answers/marking indicators. Language switches preserve the draft/confirmation, and recovery does not create a new local inquiry or synchronization queue.
+
+Backend collectors are generated from one selection policy and reflection service by `node scripts/build-collector.mjs` (also part of `npm run build`). Existing module IDs, keys, endpoint, original record/chunk schema, research questions and rubric versions remain unchanged. Public class reads remain teacher-authenticated. Registered-email verification is required for student disclosure; class matching alone never releases peers' data. Older collectors produce an explicit owner-update message rather than an insecure fallback.
+
+Executed evidence:
+
+- 90 Node tests passed, including seven recovery/XLSX cases and six independent preservation cases reviewed using GPT-6.1 Sol with high reasoning.
+- All 28 final Chromium browser cases passed (4.1 minutes), including the three new end-to-end recovery cases; desktop/mobile and the existing full inquiry workflow remain passing.
+- Recovery browser cases use the actual Bridge.html and generated Apps Script code under isolated service mocks. They cover one mistyped name/class/email, same-class peers, earlier highest score, equal scores, real zero versus unmarked, confirmed all-unmarked, provisional missing scores, no disclosure before verification, owner upgrade required, draft-preserving bilingual switching, mobile layout, actual teacher score import and a fresh one-row completed XLSX export.
+- Preservation tests compare complete research sheets before/after lookup/verification, preserve unrelated raw text/unknown fields/images/measurements/original snapshots/timing/events, retain prior chunks and prior reflection drafts, and simulate interrupted writes and stale clients. Retry produces one supplement event and one indexed record. Blank imports cannot erase prior totals/manual marks; historical client-supplied scores cannot become trusted grades. Invalid imports leave existing sheets untouched.
+- Actual LibreOffice recalculation passed for ordinary and imported-score XLSX files: genuine zero/prior total retained, and negative, overflow, fractional, text or numeric-text manual pastes rejected by formula guards. Current unimported scoring remains R4/29, with legacy versions separate.
+- All ten material checksums and 24 real PDF pages passed again, including Word/PDF pagination, fonts, labels, answer spaces, red/blue styling and physical diameter measurements. Paper content remains version 12; build-source fingerprints are refreshed.
+
+No tests read or write production student records or send real email. Production Google Apps Script owner authentication is unavailable here: GitHub publication does not update its deployed code or grant MailApp scope. Owner authorization and update of the same deployment, followed by authorized real-mail testing and importing the teacher's marked files, remain necessary. Follow [the upgrade and teacher workflow](reflection-recovery.md). Existing downloaded Excel files are never modified automatically.

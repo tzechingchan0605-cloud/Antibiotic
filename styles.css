@@ -601,3 +601,14 @@ dialog::backdrop { background: #17392dcc; backdrop-filter: blur(5px); }
 #finalSyncStatus[data-state="error"] { border-color: #dfb0a8; background: #fff0ea; color: #9c3528; }
 
 #teacherRecordVersion { overflow-wrap: anywhere; }
+
+.recovery-panel { width: min(100%, 1000px); }
+#loginDialog:has(#reflectionRecovery:not([hidden])) { width: min(1050px, calc(100vw - 24px)); max-width: 1050px; }
+#reflectionRecovery { overflow-wrap: anywhere; }
+#recoveryAnswers .vl4-report { padding: 0; }
+#recoverySelected > p, #recoverySelected > details, #recoverySelected > .choice { margin-block: 18px; }
+#recoverySelected summary { cursor: pointer; font-weight: 700; }
+#recoverySelected .choice { align-items: flex-start; }
+#recoverySelected .card { margin-block: 24px; }
+#recoveryEditor { margin-top: 20px; }
+#assessmentImportStatus { overflow-wrap: anywhere; }

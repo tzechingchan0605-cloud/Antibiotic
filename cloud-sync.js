@@ -250,6 +250,7 @@ export function createCloudSync({ endpoint = CLOUD_ENDPOINT, storage = globalThi
 
   return {
     enabled, enqueue, flush, list, recoverLocal, isConfirmed,
+    recoveryStart:payload=>getTransport().recoveryStart(payload),recoveryVerify:payload=>getTransport().recoveryVerify(payload),recoverySubmit:payload=>getTransport().recoverySubmit(payload),gradesImport:payload=>getTransport().gradesImport(payload),
     get recoveryIssues(){return clone(recoveryIssues);},
     get pendingCount() { return count(); },
     get state() { return currentStatus; },

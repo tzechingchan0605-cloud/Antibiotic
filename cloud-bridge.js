@@ -53,7 +53,7 @@ export function createCloudBridge(endpoint, options = {}) {
   const handshakeId = identifier();
   const pending = new Map();
   let frame, frameSource, frameOrigin, connection, readyResolve, readyReject, readyTimer;
-  let disposed = false;
+  let disposed = false, capabilities=[];
 
   function failPending(code) {
     for (const entry of pending.values()) {
@@ -76,6 +76,7 @@ export function createCloudBridge(endpoint, options = {}) {
     if (message.type === 'VL4_READY') {
       if (message.requestId !== handshakeId || frameSource ||
         !frameOwnsSource(event.source, frame?.contentWindow)) return;
+      capabilities=Array.isArray(message.capabilities)?message.capabilities:[];
       frameSource = event.source;
       frameOrigin = event.origin;
       clearTimeout(readyTimer);
@@ -122,6 +123,8 @@ export function createCloudBridge(endpoint, options = {}) {
   async function request(action, payload) {
     if (disposed) throw new Error('CLOUD_BRIDGE_DISPOSED');
     await connect();
+    if(['recoveryStart','recoveryVerify','recoverySubmit'].includes(action)&&!capabilities.includes('reflection-v1'))throw Error('RECOVERY_BACKEND_UPDATE_REQUIRED');
+    if(action==='gradesImport'&&!capabilities.includes('grades-v1'))throw Error('RECOVERY_BACKEND_UPDATE_REQUIRED');
     if (disposed) throw new Error('CLOUD_BRIDGE_DISPOSED');
     const requestId = identifier();
     return new Promise((resolve, reject) => {
@@ -142,6 +145,10 @@ export function createCloudBridge(endpoint, options = {}) {
   }
 
   return {
+    recoveryStart: payload=>request('recoveryStart',payload),
+    recoveryVerify: payload=>request('recoveryVerify',payload),
+    recoverySubmit: payload=>request('recoverySubmit',payload),
+    gradesImport: payload=>request('gradesImport',payload),
     save: record => request('save', { record }),
     list: ({ password, cursor, limit }) => request('list', { password, cursor, limit }),
     dispose() {

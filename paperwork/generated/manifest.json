@@ -1,20 +1,20 @@
 {
-  "fingerprint": "a0cb7ea5f9c55e948cf0b59b2ebdbd6c4d3ef3190e751ef75cf935c0566b664c",
+  "fingerprint": "ea6242f1c3977c87fad22001464a68fdceaa552190fc63c56e40768ea6ddaf92",
   "module": "VL4",
   "materialVersion": 12,
   "taskVersion": "VL4-WS4-growth-label-hanging-12",
-  "contentVersion": "ce086264087f",
-  "sourceDigest": "f541b8013dd732fbe3db03605dc6ba1abbebd7cc7b64d0557a4ea81c52452197",
+  "contentVersion": "ab2e6b26c16a",
+  "sourceDigest": "d421999214e86a74d12beda2913e0060b0ffaf0c3af1def8643797b7e2c4632a",
   "inputs": {
-    "package.json": "6b79a6df490dcfff0ebd6b9a7993985ca76e5599729450f5822324fe1d28c4af",
+    "package.json": "44bd6d0bdbc1d46f1fd5c3b8df94f2374d2de619b919f9088deadebf01dd7fd4",
     "package-lock.json": "466c839cb0ca6e92d4c90a0b3384b67adcd54259f0a453a839c0e2a0095bc1cf",
-    "index.html": "0f20dcf9ff0c30fe834cbc7a26f8e115e971588efce59bb50e16a65c4e817b0d",
-    "app.js": "61d78b0a7805754e23627a45d418645309bbd1e9370304d03bf478503fe06449",
-    "i18n.js": "13a6a0f7b6c38e40c1cd3d8df3781b271df5d6e9db7358c25c8fa9ccbf349296",
+    "index.html": "51028c40fe8158928e6c0500b4670f664357ccf3d7881b66491d1be73f7d3501",
+    "app.js": "678e121e19f77044bbb5aa71a745be5f1d68ed5c371d9498dec6912b1c8e5f28",
+    "i18n.js": "3d0a7b2abac390d784445e654decccdc98987dda1f88f6001a353c503a1024ef",
     "analysis.js": "a3d3cf4ce8a621ec61e5cd1514dc04faa8315e5ed8b5625fdaeada9df631a708",
     "model.js": "8aaa630deb9a7f92794f8e7ed4689a5fabf72763e72eac7f77a481bc3660d3ee",
     "rubric.js": "b86465bc5045ad2d276a511bea91f331a169b81cb667b340cec22cdba0387f49",
-    "reports.js": "26f0e29e65e2ececa639f3abedd368120843fc725204c0c4b4c1af2556c72f86",
+    "reports.js": "5c5f34dd6945eca007fd2c88b17b91afeb139028a17d82f57d2395128410ea61",
     "inquiry-content.js": "6a31db1182be02b54b39bd091742bbfdd53da686fcb3c628774444bbf6f25696",
     "english-glossary.js": "2e72c46804b4fa2a714dbbb1f3b9a7424b23f4e44626a09b67afa6aea16698ae",
     "paperwork/source.js": "b2f5121d6bf925699dc5abfdd52b2f232fd1ad48664d8c24098602f913a306e4",
@@ -24,7 +24,7 @@
     "paperwork/requirements.txt": "28988c2f14f462e625bf10789feb9255e68f1dde268169a2809b34617c62c976",
     "scripts/serve.mjs": "b9cca2e19e991e548d2858b37ee8707ad8c21c0f262570339a114885d9fca71e",
     "scripts/build.mjs": "7e759faa677fa8df6930cb78ab62361fb18282b5850a62009501d2e21395c55a",
-    "paperwork/fingerprint.js": "0c42f1e88edcefd41f6d45e15151f8f8ce4596fd83312bb65a5241b2e230064e",
+    "paperwork/fingerprint.js": "f4a1749a412603ead6820bcc52acf1bc3eda602e0fe7e43d0f0ce65240ca7657",
     "assets/alexander-fleming-petri-dish-penicillin.jpg": "de19c562230a2e2123376071f255fa135c41788210f5051ec3df54c94710eab9",
     "history-figure.js": "cdbad4b89912dff37470805681e60669a41d6c2e006dd6091838d8383c428a1d"
   },
@@ -32,43 +32,43 @@
     "zh": {
       "files": {
         "studentPDF": {
-          "path": "paperwork/generated/VL4_studentPDF_zh_v12_ce086264087f.pdf",
-          "name": "VL4_studentPDF_zh_v12_ce086264087f.pdf",
+          "path": "paperwork/generated/VL4_studentPDF_zh_v12_ab2e6b26c16a.pdf",
+          "name": "VL4_studentPDF_zh_v12_ab2e6b26c16a.pdf",
           "pages": 4,
           "bytes": 786947,
-          "sha256": "ac34828991bd6a9e57fade53c1582bb24eb199996b831d8353ba600eae7c9967",
+          "sha256": "dacfc360d35bf1463f3911f8dedbe4904136086be281131c289089304182b806",
           "mime": "application/pdf"
         },
         "studentWord": {
-          "path": "paperwork/generated/VL4_studentWord_zh_v12_ce086264087f.docx",
-          "name": "VL4_studentWord_zh_v12_ce086264087f.docx",
+          "path": "paperwork/generated/VL4_studentWord_zh_v12_ab2e6b26c16a.docx",
+          "name": "VL4_studentWord_zh_v12_ab2e6b26c16a.docx",
           "pages": 4,
           "bytes": 1445335,
-          "sha256": "7802d3b14eaf991aa5f62c990c5903e142a4fefbdf35897bed078512da2ba8d7",
+          "sha256": "61238da10570a790f92a809f6705997e3149712fc01dd5fa9a921d2e1d4cafd8",
           "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         },
         "answersPDF": {
-          "path": "paperwork/generated/VL4_answersPDF_zh_v12_ce086264087f.pdf",
-          "name": "VL4_answersPDF_zh_v12_ce086264087f.pdf",
+          "path": "paperwork/generated/VL4_answersPDF_zh_v12_ab2e6b26c16a.pdf",
+          "name": "VL4_answersPDF_zh_v12_ab2e6b26c16a.pdf",
           "pages": 4,
           "bytes": 840092,
-          "sha256": "91acce2ad211bd34b64c63995a3cf36d03868a92033acd0b5e81b7a0e092b614",
+          "sha256": "2b5dd00794b4b2354432f21a04c579838f567498671d5c0b311b6c1a0a2c2bf6",
           "mime": "application/pdf"
         },
         "answersWord": {
-          "path": "paperwork/generated/VL4_answersWord_zh_v12_ce086264087f.docx",
-          "name": "VL4_answersWord_zh_v12_ce086264087f.docx",
+          "path": "paperwork/generated/VL4_answersWord_zh_v12_ab2e6b26c16a.docx",
+          "name": "VL4_answersWord_zh_v12_ab2e6b26c16a.docx",
           "pages": 4,
           "bytes": 1446023,
-          "sha256": "313f3bd6b07eeeed1d23dd4f431ebcc73b7808c70934ca5796b4cc1ef7f5dd08",
+          "sha256": "138c8c8abfbaa515fb4070b0acac5b8518bdb1166be8dfe7b4555c7603905c3f",
           "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         },
         "D": {
-          "path": "paperwork/generated/VL4_D_zh_v12_ce086264087f.pdf",
-          "name": "VL4_D_zh_v12_ce086264087f.pdf",
+          "path": "paperwork/generated/VL4_D_zh_v12_ab2e6b26c16a.pdf",
+          "name": "VL4_D_zh_v12_ab2e6b26c16a.pdf",
           "pages": 4,
           "bytes": 256879,
-          "sha256": "fde2fd177e8ccf227b9d66682a5cc80061fef1c915da91a2c9d1b919f54932cc",
+          "sha256": "93a71fabd614d925b92f57c5ac0c97807d03ae72d666c84a6aadbb8a61753165",
           "mime": "application/pdf"
         }
       }
@@ -76,43 +76,43 @@
     "en": {
       "files": {
         "studentPDF": {
-          "path": "paperwork/generated/VL4_studentPDF_en_v12_ce086264087f.pdf",
-          "name": "VL4_studentPDF_en_v12_ce086264087f.pdf",
+          "path": "paperwork/generated/VL4_studentPDF_en_v12_ab2e6b26c16a.pdf",
+          "name": "VL4_studentPDF_en_v12_ab2e6b26c16a.pdf",
           "pages": 4,
           "bytes": 694215,
-          "sha256": "568edb6bfcf95a0ed50ec3b78ffed9ab8fc196efac274a4d817f9aa07e3640ef",
+          "sha256": "d841885d334aec655624af25ee6531a573b1dcfe0f6197d3ce75f0073bd78366",
           "mime": "application/pdf"
         },
         "studentWord": {
-          "path": "paperwork/generated/VL4_studentWord_en_v12_ce086264087f.docx",
-          "name": "VL4_studentWord_en_v12_ce086264087f.docx",
+          "path": "paperwork/generated/VL4_studentWord_en_v12_ab2e6b26c16a.docx",
+          "name": "VL4_studentWord_en_v12_ab2e6b26c16a.docx",
           "pages": 4,
           "bytes": 1491001,
-          "sha256": "3cf1a640e7b943141027d033f5c95542d45fffbe96391eaa0fe4bfa533d8ab1f",
+          "sha256": "ea96fcb734d21e86489639ed88dd908fa5059ceebcd214b2dbfd69b07e74f624",
           "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         },
         "answersPDF": {
-          "path": "paperwork/generated/VL4_answersPDF_en_v12_ce086264087f.pdf",
-          "name": "VL4_answersPDF_en_v12_ce086264087f.pdf",
+          "path": "paperwork/generated/VL4_answersPDF_en_v12_ab2e6b26c16a.pdf",
+          "name": "VL4_answersPDF_en_v12_ab2e6b26c16a.pdf",
           "pages": 4,
           "bytes": 720585,
-          "sha256": "7ef19c24d1f3a814b8dc8c842d1348ac5f61619642dd5792c0a2d5ccc100f8ce",
+          "sha256": "29bc97860abe057165a7a04ba846316d94d01decc0c6714d0d8a241b8c61526f",
           "mime": "application/pdf"
         },
         "answersWord": {
-          "path": "paperwork/generated/VL4_answersWord_en_v12_ce086264087f.docx",
-          "name": "VL4_answersWord_en_v12_ce086264087f.docx",
+          "path": "paperwork/generated/VL4_answersWord_en_v12_ab2e6b26c16a.docx",
+          "name": "VL4_answersWord_en_v12_ab2e6b26c16a.docx",
           "pages": 4,
           "bytes": 1491692,
-          "sha256": "28ba5908b0a78350a77d50999f8ec0abc2167c9bee5f444e8d18dda6f071c375",
+          "sha256": "34eb47a68b60a11d677f494fc5a2a83a87a7fe16cf375782815a03612446605b",
           "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         },
         "D": {
-          "path": "paperwork/generated/VL4_D_en_v12_ce086264087f.pdf",
-          "name": "VL4_D_en_v12_ce086264087f.pdf",
+          "path": "paperwork/generated/VL4_D_en_v12_ab2e6b26c16a.pdf",
+          "name": "VL4_D_en_v12_ab2e6b26c16a.pdf",
           "pages": 4,
           "bytes": 79842,
-          "sha256": "12092cfe4a982ef46257c8f969bc9f01d99a3f8ee5f93c50b125cbb417960f43",
+          "sha256": "a061a08bddd5ee76053974e13369309936891d62a46e2cff6179b45eeed8e373",
           "mime": "application/pdf"
         }
       }

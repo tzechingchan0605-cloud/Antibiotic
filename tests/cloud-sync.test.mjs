@@ -1,3 +1,4 @@
+import {backendMock} from './fixtures/apps-script.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -217,47 +218,6 @@ test('bridge pins origin, window, channel and request ID before accepting replie
 
 const source = await readFile(new URL('../google-apps-script/Code.gs', import.meta.url), 'utf8');
 const singleFileSource = await readFile(new URL('../google-apps-script/VL4-collector-single-file.gs', import.meta.url), 'utf8');
-function backendMock(backendSource = source) {
-  class Sheet {
-    rows = [];
-    maxRows = 1000;
-    getLastRow() { return this.rows.length; }
-    getMaxRows() { return this.maxRows; }
-    insertRowsAfter(_, amount) { this.maxRows += amount; }
-    setFrozenRows() {}
-    deleteRow(index) { this.rows.splice(index - 1, 1); }
-    getRange(row, column, height, width) {
-      return { setNumberFormat() { return this; },
-        getValues: () => Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => this.rows[row - 1 + y]?.[column - 1 + x] ?? '')),
-        setValues: values => values.forEach((items, y) => {
-          this.rows[row - 1 + y] ||= [];
-          items.forEach((value, x) => { this.rows[row - 1 + y][column - 1 + x] = value; });
-        }) };
-    }
-  }
-  const sheets = new Map();
-  const props = new Map([['SPREADSHEET_ID', 'isolated-test-sheet'], ['SETUP_TEACHER_PASSWORD', 'a-test-only-long-password-123'],
-    ['ALLOWED_APP_ORIGINS', 'https://vl4.example.edu']]);
-  let flushes = 0;
-  const context = vm.createContext({
-    PropertiesService: { getScriptProperties: () => ({ getProperty: key => props.get(key) || null,
-      setProperties: values => Object.entries(values).forEach(([k, v]) => props.set(k, v)),
-      setProperty: (k, v) => props.set(k, v), deleteProperty: key => props.delete(key) }) },
-    SpreadsheetApp: { openById: () => ({ getSheetByName: name => sheets.get(name), insertSheet: name => {
-      const sheet = new Sheet(); sheets.set(name, sheet); return sheet;
-    } }), flush: () => { flushes++; } },
-    LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
-    Utilities: { getUuid: randomUUID, DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
-      computeDigest: (_, text) => Array.from(createHash('sha256').update(text).digest()),
-      computeHmacSha256Signature: (text, secret) => Array.from(createHmac('sha256', secret).update(text).digest()),
-      base64EncodeWebSafe: value => Buffer.from(typeof value === 'string' ? value : value).toString('base64url'),
-      base64DecodeWebSafe: value => Array.from(Buffer.from(value, 'base64url')),
-      newBlob: value => ({ getDataAsString: () => Buffer.from(value).toString('utf8') }) }
-  });
-  vm.runInContext(backendSource, context);
-  context.initializeVL4_();
-  return { context, sheets, props, get flushes() { return flushes; } };
-}
 
 test('isolated Apps Script initializes privately and stores no plaintext teacher password', () => {
   const backend = backendMock();

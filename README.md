@@ -65,6 +65,14 @@ Final reflection records carry `finalSaveVersion`. The final-answer cloud notice
 
 See [record recovery](docs/record-recovery.md) for safe original-browser retry and a read-only XLSX recovery tool. Actual student recovery requires the real cloud data or original collector workbook; test fixtures are not recovered student records.
 
+## Verified missing-reflection submission
+
+After completing the existing identity form, students can choose Start inquiry or 補交反思. Recovery requires a code sent to the old record's registered email; tolerant name/class/email matching alone never reveals answers. Authenticated recovery uses the original inquiry ID, prioritizes synchronized scores and original submission time, identifies provisional/unknown scores, and requires the student's confirmation before editing only the reflection. It preserves original evidence and grades, and does not create a second inquiry.
+
+Teacher-marked XLSX files can now be imported by original record ID. Existing scores start in the teacher's local marked file; authenticated import stores them separately in `VL4_Grades`. Re-export merges those scores and the supplemented reflection into the original answer row. Blank imports do not erase existing valid grades. Downloaded files do not update automatically.
+
+**Owner action required:** update the existing Apps Script deployment and authorize verification mail; deploying GitHub alone cannot do that. The old collector is detected and produces a clear upgrade message. Follow [the complete recovery/upgrade guide](docs/reflection-recovery.md). `npm run build` also generates both collector variants from the same selection policy and service. No production student records are used in automated tests.
+
 ## Google collection backend
 
 **The frontend uses its own VL4 Apps Script deployment in `cloud-config.js`.** Cloud class reads still require the teacher password and a complete paginated read. Automated tests substitute an isolated collector and never write to the live student endpoint; this is not a claim that live collector permissions or existing student data have been audited.
@@ -95,15 +103,15 @@ VL仍先探究，提交後揭示學習重點／反思，反思提交才解鎖學
 新探究保留analysisVersion2，使用rubricVersion4及taskVersion VL4-reflection-no-citation-6；最後題刪除引用讀數／數據要求，首範疇改評樣本判斷，其餘選擇、繁殖、遺傳及比例／效果機制不變。反思8分、總29分不變。舊R3／29、R2／23及歷史32分保留當時規準與獨立評分表。R3／R4六人工欄只接受整數，公式拒絕無效貼入；空白待評、0已評零分。紙本有作答機會的24分不能直接與VL29分換算。**舊下載Excel不會自動更新，須重新匯出**，先保存已評版本。
 
 <!-- paper-summary:start -->
-WS4 v12 · ce086264087f
+WS4 v12 · ab2e6b26c16a
 
 | 教材 | 頁數（中／英） | 繁中 | English |
 | --- | ---: | --- | --- |
-| 完整學生 PDF | 4 | [下載](paperwork/generated/VL4_studentPDF_zh_v12_ce086264087f.pdf) | [Download](paperwork/generated/VL4_studentPDF_en_v12_ce086264087f.pdf) |
-| 完整學生 Word | 4 | [下載](paperwork/generated/VL4_studentWord_zh_v12_ce086264087f.docx) | [Download](paperwork/generated/VL4_studentWord_en_v12_ce086264087f.docx) |
-| 完整連答案 PDF | 4 | [下載](paperwork/generated/VL4_answersPDF_zh_v12_ce086264087f.pdf) | [Download](paperwork/generated/VL4_answersPDF_en_v12_ce086264087f.pdf) |
-| 完整連答案 Word | 4 | [下載](paperwork/generated/VL4_answersWord_zh_v12_ce086264087f.docx) | [Download](paperwork/generated/VL4_answersWord_en_v12_ce086264087f.docx) |
-| D 教師指引、配對及評分 | 4 | [下載](paperwork/generated/VL4_D_zh_v12_ce086264087f.pdf) | [Download](paperwork/generated/VL4_D_en_v12_ce086264087f.pdf) |
+| 完整學生 PDF | 4 | [下載](paperwork/generated/VL4_studentPDF_zh_v12_ab2e6b26c16a.pdf) | [Download](paperwork/generated/VL4_studentPDF_en_v12_ab2e6b26c16a.pdf) |
+| 完整學生 Word | 4 | [下載](paperwork/generated/VL4_studentWord_zh_v12_ab2e6b26c16a.docx) | [Download](paperwork/generated/VL4_studentWord_en_v12_ab2e6b26c16a.docx) |
+| 完整連答案 PDF | 4 | [下載](paperwork/generated/VL4_answersPDF_zh_v12_ab2e6b26c16a.pdf) | [Download](paperwork/generated/VL4_answersPDF_en_v12_ab2e6b26c16a.pdf) |
+| 完整連答案 Word | 4 | [下載](paperwork/generated/VL4_answersWord_zh_v12_ab2e6b26c16a.docx) | [Download](paperwork/generated/VL4_answersWord_en_v12_ab2e6b26c16a.docx) |
+| D 教師指引、配對及評分 | 4 | [下載](paperwork/generated/VL4_D_zh_v12_ab2e6b26c16a.pdf) | [Download](paperwork/generated/VL4_D_en_v12_ab2e6b26c16a.pdf) |
 <!-- paper-summary:end -->
 
 見[生成與部署](paperwork/README.md)、[教學大綱](SYLLABUS.md)、[評分與版本](docs/rubric.md)。教材預覽／下載不改學生答案、圖像、事件、計時、雲端佇列或Excel。不新增Apps Script。

@@ -1,3 +1,5 @@
+import {createReflectionRecovery} from './reflection-recovery.js';
+import {readTeacherAssessments} from './assessment-import.js';
 import {teacherRowsMarkup,updatedTime} from './teacher-dashboard.js';
 import {createPaperworkPanel} from './paperwork/client.js';
 import {VARIABLE_OPTIONS,ASSUMPTION_OPTIONS,PREDICTION_OPTIONS,REPEAT_OPTIONS,EQUIPMENT_ART} from './inquiry-content.js';
@@ -55,6 +57,11 @@ function readRecords(){try{const rows=JSON.parse(localStorage.getItem(KEYS.recor
 function studentRecords(){return readRecords().map(canonicalRecord).filter(Boolean);}
 function cloudStatus(status){cloudState=status;const key={unconfigured:'cloudUnconfigured',pending:'cloudPending',syncing:'cloudSyncing',synced:'cloudSynced',error:'cloudError'}[status.key]||'cloudError';for(const id of ['cloudStatus','loginCloudStatus']){$('#'+id).textContent=t(key);$('#'+id).dataset.state=status.key;}$('#retryCloud').hidden=!CLOUD_ENDPOINT;renderFinalCloudStatus();}
 const cloud=createCloudSync({endpoint:CLOUD_ENDPOINT,status:cloudStatus});
+const reflectionRecovery=createReflectionRecovery({host:$('#reflectionRecovery'),cloud,getLanguage:()=>language,onLanguageChange:()=>relabel(),onClose:()=>{$('#loginForm').hidden=false;}});
+function entryProfile(){return {name:$('#profileName').value.trim(),className:$('#profileClass').value.trim(),email:$('#profileEmail').value.trim().toLowerCase()};}
+function updateEntryChoices(){const valid=$('#loginForm').checkValidity();$('#studentEntryChoices').hidden=!valid;$('#openReflectionRecovery').hidden=isTeacher(entryProfile());}
+$('#loginForm').addEventListener('input',updateEntryChoices);
+$('#openReflectionRecovery').onclick=()=>{if(!$('#loginForm').reportValidity()||isTeacher(entryProfile()))return;$('#loginForm').hidden=true;reflectionRecovery.open(entryProfile());};
 function toast(key){$('#toast').dataset.i18n=key;$('#toast').textContent=t(key);$('#toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').hidden=true,4500);}
 function guide(key,target){
  toast(key);if(typeof target==='string')target=$(target);if(!target)return;
@@ -96,7 +103,7 @@ $$('[data-variable]').forEach(button=>button.onclick=()=>{
 function stopActivity(){bench.cancel();bench.reset();generation++;if(animation)cancelAnimationFrame(animation);animation=null;clearTimeout(saveTimer);gesture=null;drawing=false;tool=null;plateIndex=0;ruler={x:60,y:350};showCoverage=true;zoom=false;drawn=false;$('#setupCanvas').getContext('2d').clearRect(0,0,1000,400);}
 function clearForms(){for(const el of $$('main input, main textarea, main select')){if(el.type==='checkbox'||el.type==='radio')el.checked=el.id==='showCoverage';else if(el.type!=='file')el.value=el.id==='rulerSample'?'X':'';el.disabled=false;}$$('main button').forEach(b=>b.disabled=false);$$('[data-variable]').forEach(b=>{b.classList.remove('selected');b.setAttribute('aria-pressed','false');});refreshLargestPrediction();$('#designStatus').textContent='';$('#measurementStatus').textContent='';$('#learningSection').hidden=true;$('#submitActions').hidden=false;$('#submitDialog').open&&$('#submitDialog').close();}
 function begin(profile,demo=false){save();stopActivity();clearForms();state=freshRecord(profile,demo);lastTime=performance.now();$('#main').hidden=false;$('#studentName').textContent=profile.name;$('#demoBanner').hidden=!demo;$('#teacherBack').hidden=!demo;$('#loginDialog').open&&$('#loginDialog').close();$('#teacherDialog').open&&$('#teacherDialog').close();showPhase(1);layoutHistoryLabels();save();}
-function showLogin(){paperwork.close();save();stopActivity();state=null;teacherPassword='';clearTeacherDetail();cloudRecords=null;teacherProfile=null;$('#teacherPassword').value='';$('#teacherDialog').open&&$('#teacherDialog').close();$('#main').hidden=true;$('#studentName').textContent='';$('#teacherBack').hidden=true;$('#loginForm').reset();if(!$('#loginDialog').open)$('#loginDialog').showModal();}
+function showLogin(){reflectionRecovery.close();$('#loginForm').hidden=false;paperwork.close();save();stopActivity();state=null;teacherPassword='';clearTeacherDetail();cloudRecords=null;teacherProfile=null;$('#teacherPassword').value='';$('#teacherDialog').open&&$('#teacherDialog').close();$('#main').hidden=true;$('#studentName').textContent='';$('#teacherBack').hidden=true;$('#loginForm').reset();updateEntryChoices();$('#assessmentImportStatus').hidden=true;if(!$('#loginDialog').open)$('#loginDialog').showModal();}
 function showPhase(number){if(!state||number>state.unlocked)return;if(number!==3)bench.cancel();settleTime();state.phase=number;$$('.phase').forEach(el=>el.hidden=el.id!==`phase-${number}`);$$('[data-phase]').forEach(b=>{const n=Number(b.dataset.phase);b.disabled=n>state.unlocked;b.classList.toggle('active',n===number);b.classList.toggle('done',n<number);if(n===number)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});if(number===3)renderBench();if(number===4){renderSummary();}save();$('#phase-'+number+' h2').focus({preventScroll:true});}
 $$('[data-phase]').forEach(b=>b.onclick=()=>showPhase(Number(b.dataset.phase)));
 $$('[data-back]').forEach(b=>b.onclick=()=>showPhase(Number(b.dataset.back)));
@@ -123,7 +130,7 @@ $('#setupPhoto').onchange=async e=>{const file=e.target.files[0],id=state?.id,g=
 $('#saveDesign').onclick=()=>{if(!state||state.submittedAt)return;const description=$('#designDescription').value.trim();if(!drawn&&!description){guide('designRequired','#designDescription');return;}state.design={image:drawn?canvas.toDataURL('image/png'):'',description,saved:true};log('design_confirmed');save();$('#designStatus').textContent=t('designSaved');};
 $('#loginForm').onsubmit=e=>{e.preventDefault();if(!e.target.reportValidity())return;const profile={name:$('#profileName').value.trim(),className:$('#profileClass').value.trim(),email:$('#profileEmail').value.trim().toLowerCase()};if(!profile.name||!profile.className)return;if(isTeacher(profile)){teacherProfile=profile;$('#loginDialog').close();openTeacher();}else begin(profile);};
 $('#accountButton').onclick=showLogin;$('#newInquiry').onclick=showLogin;
-function relabel(){paperwork.refresh();translate();cloudStatus(cloudState);if(state){if(state.phase===3){renderBench(false);}if(state.phase===4){renderSummary();}if(state.submittedAt)renderLearning();}if($('#teacherDialog').open){renderTeacherRows();if(selectedRecord)renderTeacherDetail();}$('#rotateLeft').setAttribute('aria-label',`${t('rotate')} ↶`);$('#rotateRight').setAttribute('aria-label',`${t('rotate')} ↷`);$('#rulerLeft').setAttribute('aria-label',`${t('rulerMove')} ←`);$('#rulerRight').setAttribute('aria-label',`${t('rulerMove')} →`);}
+function relabel(){reflectionRecovery.refresh();paperwork.refresh();translate();cloudStatus(cloudState);if(state){if(state.phase===3){renderBench(false);}if(state.phase===4){renderSummary();}if(state.submittedAt)renderLearning();}if($('#teacherDialog').open){renderTeacherRows();if(selectedRecord)renderTeacherDetail();}$('#rotateLeft').setAttribute('aria-label',`${t('rotate')} ↶`);$('#rotateRight').setAttribute('aria-label',`${t('rotate')} ↷`);$('#rulerLeft').setAttribute('aria-label',`${t('rulerMove')} ←`);$('#rulerRight').setAttribute('aria-label',`${t('rulerMove')} →`);}
 $$('[data-language]').forEach(b=>b.onclick=()=>{setLanguage(language==='zh'?'en':'zh');relabel();});
 $('#retryCloud').onclick=()=>cloud.flush().catch(()=>toast('cloudError'));
 $('#retryFinalSync').onclick=()=>cloud.flush().catch(()=>toast('cloudError'));
@@ -256,4 +263,17 @@ setInterval(()=>{if(!state||state.demo){$('#activeTime').textContent='';return;}
 // The public page does not persist any teacher credential or demonstration state.
 $('#loginDialog').addEventListener('cancel',e=>e.preventDefault());
 $('#teacherDialog').addEventListener('cancel',e=>{e.preventDefault();showLogin();});
-readRecords();relabel();$('#loginDialog').showModal();
+readRecords();relabel();updateEntryChoices();$('#loginDialog').showModal();
+
+$('#importAssessments').onclick=()=>$('#assessmentFile').click();
+$('#assessmentFile').onchange=async event=>{
+ const file=event.target.files[0],g=generation;event.target.value='';if(!file||!teacherProfile)return;
+ const status=$('#assessmentImportStatus');status.hidden=false;status.textContent=t('cloudSyncing');$('#importAssessments').disabled=true;
+ try{
+  const rows=await readClass();if(!rows||g!==generation||!teacherProfile)return;
+  const entries=await readTeacherAssessments(await file.arrayBuffer(),rows);if(g!==generation||!teacherProfile)return;
+  await cloud.gradesImport({password:teacherPassword,entries});if(g!==generation||!teacherProfile)return;
+  status.textContent=t('importAssessmentsSuccess');await readClass();
+ }catch(error){if(g===generation&&teacherProfile)status.textContent=t(error.message==='RECOVERY_BACKEND_UPDATE_REQUIRED'?'recoveryBackendRequired':'importAssessmentsFailed');}
+ finally{$('#importAssessments').disabled=false;}
+};
