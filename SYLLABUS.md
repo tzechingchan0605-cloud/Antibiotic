@@ -12,7 +12,7 @@ Objectives: identify variables, assumptions and carrier control; reason about in
 
 2026-12-01只修紀錄保存、雲端確認及教師報告更新；學生原文、原始／首次／最後資料與研究ID保留，題目、揭示次序、R4／29及WS24規準不變。雲端是否確認保存獨立顯示，不作能力分。
 
-補交反思支援原紀錄電郵驗證與原ID更新，不另建探究、不改原答案／時間／分數。仍沿用該紀錄當時的反思題目及rubric；補交不自動增加能力分或原活動用時。`reflectionSupplement`標示補交，研究者須另行核對分析安排。教師Excel評分可按原ID同步到原收集表的獨立`VL4_Grades`；舊下載檔須重新匯出，完整步驟見docs/reflection-recovery.md。
+補交反思按擁有人最新要求，支援姓名／班別學號／電郵任一項配對及原ID更新，不需電郵驗證。這是資料配對而非已驗證登入，不另建探究、不改原答案／時間／分數。仍沿用該紀錄當時的反思題目及rubric；補交不自動增加能力分或原活動用時。`reflectionSupplement`標示補交，研究者須另行核對分析安排。教師Excel評分可按原ID同步到原收集表的獨立`VL4_Grades`；舊下載檔須重新匯出，完整步驟見docs/reflection-recovery.md。
 
 以下為歷史版本；引用數據要求及舊題目／評分版本不適用R4。
 

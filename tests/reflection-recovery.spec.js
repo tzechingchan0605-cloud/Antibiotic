@@ -7,21 +7,27 @@ async function install(context,b,{oldBackend=false}={}){
  await context.route('**/*',async route=>{
   const url=new URL(route.request().url());if(url.origin==='http://127.0.0.1:4173')return route.continue();if(url.origin!=='https://script.google.com')return route.abort('blockedbyclient');
   if(url.pathname==='/vl4-rpc'){
-   const {method,args}=route.request().postDataJSON();if(!['saveRecord','listRecords','startReflectionRecovery','verifyReflectionRecovery','submitReflectionRecovery','importTeacherAssessments'].includes(method))throw Error('Unexpected mock RPC');
+   const {method,args}=route.request().postDataJSON();if(!['saveRecord','listRecords','lookupReflectionRecovery','chooseReflectionRecovery','submitReflectionRecovery','importTeacherAssessments'].includes(method))throw Error('Unexpected mock RPC');
    try{return route.fulfill({json:{ok:true,result:JSON.parse(JSON.stringify(b.context[method](...args)))}});}catch(err){return route.fulfill({json:{ok:false,error:err.message}});}
   }
   if(!/^\/macros\/s\/.+\/exec$/.test(url.pathname))return route.abort('blockedbyclient');
   let html=template.replace('<?!= JSON.stringify(parentOrigin) ?>',JSON.stringify(url.searchParams.get('parentOrigin'))).replace('<?!= JSON.stringify(channel) ?>',JSON.stringify(url.searchParams.get('channel'))).replace('<?!= JSON.stringify(requestId) ?>',JSON.stringify(url.searchParams.get('requestId')));
-  if(oldBackend)html=html.replace("capabilities:['reflection-v1','grades-v1']",'capabilities:[]');
+  if(oldBackend)html=html.replace("capabilities:['reflection-profile-v2','grades-v1']",'capabilities:[]');
   const shim=`<script>window.google={script:{run:{withSuccessHandler(ok){return {withFailureHandler(fail){return new Proxy({},{get:(_,method)=>(...args)=>fetch('/vl4-rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method,args})}).then(r=>r.json()).then(r=>r.ok?ok(r.result):fail({message:r.error})).catch(fail)})}}}}}};</script>`;
   await route.fulfill({contentType:'text/html',body:html.replace('<script>',shim+'<script>')});
  });
 }
 async function fill(page,profile){await page.locator('#profileName').fill(profile.name);await page.locator('#profileClass').fill(profile.className);await page.locator('#profileEmail').fill(profile.email);}
-async function recover(page,b,profile,registeredEmail='student@school.edu.hk'){
- await fill(page,profile);await page.locator('#openReflectionRecovery').click();await expect(page.locator('#recoveryAnswers')).toHaveCount(0);await page.locator('#recoveryEmail').fill(registeredEmail);await page.locator('#recoverySend').click();await expect(page.locator('#recoveryCode')).toBeVisible();expect(b.emails.at(-1).to).toBe(registeredEmail);const code=b.emails.at(-1).body.match(/\b\d{6}\b/)[0];await page.locator('#recoveryCode').fill(code);await page.locator('#recoveryVerify').click();await expect(page.locator('#recoveryAnswers')).toBeVisible();
+async function recover(page,b,profile,targetEmail='student@school.edu.hk'){
+ await fill(page,profile);await page.locator('#openReflectionRecovery').click();
+ await expect.poll(async()=>await page.locator('#recoveryAnswers').count()>0||await page.locator('[data-recovery-choice]').count()>0).toBeTruthy();
+ if(await page.locator('[data-recovery-choice]').count()){
+  await expect(page.locator('#recoveryAnswers')).toHaveCount(0);
+  const key=b.context.digest_(b.context.recoveryProfileKey({name:'陳小明',className:'X1',email:targetEmail}));await page.locator(`[data-recovery-choice="${key}"]`).click();
+ }
+ await expect(page.locator('#recoveryAnswers')).toBeVisible();await expect(page.locator('#recoveryCode,#recoveryEmail,#recoverySend,#recoveryVerify')).toHaveCount(0);expect(b.emails).toEqual([]);
 }
-test('verified supplement selects earlier highest, preserves originals, retries one ID and reexports one completed row',async({browser})=>{
+test('profile-matched supplement selects earlier highest, preserves originals, retries one ID and reexports one completed row',async({browser})=>{
  const b=backendMock(),old=makeRecord('inquiry_recover_old','2026-10-01T01:00:00Z'),latest=makeRecord('inquiry_recover_latest','2026-11-01T01:00:00Z'),peer=makeRecord('inquiry_peer_record','2026-11-02T01:00:00Z','peer@school.edu.hk');peer.profile.name='同班同學';for(const r of [old,latest,peer])b.context.saveRecord(r);b.context.importTeacherAssessments(PASSWORD,[grade(old.id,20),grade(latest.id,10),grade(peer.id,29)]);
  const context=await browser.newContext();await install(context,b);const page=await context.newPage();const errors=[];page.on('pageerror',error=>errors.push(error.message));
  try{
@@ -40,10 +46,11 @@ test('teacher imports marked XLSX by original IDs; same score, zero and all unma
   const unmarkedOld=makeRecord('inquiry_unmarked_old','2026-10-01T01:00:00Z','unmarked@school.edu.hk'),unmarkedLatest=makeRecord('inquiry_unmarked_latest','2026-11-01T01:00:00Z','unmarked@school.edu.hk');b.context.saveRecord(unmarkedOld);b.context.saveRecord(unmarkedLatest);b.context.importTeacherAssessments(PASSWORD,[grade(unmarkedOld.id,null),grade(unmarkedLatest.id,null)]);await recover(page,b,unmarkedOld.profile,unmarkedOld.profile.email);await expect(page.locator('#recoverySelectionReason')).toContainText('全部未評分');await expect(page.locator('#recoverySelected')).toContainText(unmarkedLatest.id);
  }finally{await context.close();}
 });
-test('incorrect verification shows no answers; incomplete scores stay provisional; old backend requires owner update',async({browser})=>{
- const b=backendMock(),r=makeRecord('inquiry_unknown_grade','2026-10-01T01:00:00Z');b.context.saveRecord(r);const context=await browser.newContext();await install(context,b);const page=await context.newPage();try{
-  await page.goto('/');await fill(page,r.profile);await page.locator('#openReflectionRecovery').click();await page.locator('#recoverySend').click();await expect(page.locator('#recoveryCode')).toBeVisible();const code=b.emails[0].body.match(/\b\d{6}\b/)[0];await page.locator('#recoveryCode').fill(code==='000000'?'111111':'000000');await page.locator('#recoveryVerify').click();await expect(page.locator('#recoveryNotice')).toContainText('驗證碼不正確');await expect(page.locator('#recoveryAnswers')).toHaveCount(0);await page.locator('#recoveryCode').fill(code);await page.locator('#recoveryVerify').click();await expect(page.locator('#recoverySelectionReason')).toContainText('評分資料未齊');await expect(page.locator('#recoverySelectionReason')).toContainText('不能確認為最高分');
-  await page.locator('#recoveryBack').click();await fill(page,r.profile);await page.locator('#openReflectionRecovery').click();
+test('one-field recovery needs no verification, handles multiple students, and requires a compatible backend',async({browser})=>{
+ const b=backendMock(),r=makeRecord('inquiry_unknown_grade','2026-10-01T01:00:00Z'),peer=makeRecord('inquiry_class_peer','2026-10-01T01:00:00Z','peer@school.edu.hk');peer.profile.name='其他同學';b.context.saveRecord(r);b.context.saveRecord(peer);const context=await browser.newContext();await install(context,b);const page=await context.newPage();try{
+  await page.goto('/');await page.locator('#profileClass').fill('X1');await expect(page.locator('#openReflectionRecovery')).toBeVisible();await expect(page.locator('#loginForm button[type=submit]')).toBeHidden();await page.locator('#openReflectionRecovery').click();await expect(page.locator('[data-recovery-choice]')).toHaveCount(2);await expect(page.locator('#recoveryAnswers')).toHaveCount(0);await expect(page.locator('#recoveryCode,#recoveryEmail')).toHaveCount(0);const key=b.context.digest_(b.context.recoveryProfileKey(r.profile));await page.locator(`[data-recovery-choice="${key}"]`).click();await expect(page.locator('#recoveryAnswers')).toContainText(r.answers.observation);await expect(page.locator('#recoveryAnswers')).not.toContainText(peer.answers.observation);await expect(page.locator('#recoverySelectionReason')).toContainText('評分資料未齊');
+  await page.locator('#recoveryBack').click();await fill(page,{name:'找不到的學生',className:'',email:''});await page.locator('#openReflectionRecovery').click();await expect(page.locator('#recoveryNotice')).toContainText('找不到相符');await expect(page.locator('#recoveryAnswers')).toHaveCount(0);
+  await page.locator('#recoveryBack').click();await recover(page,b,{name:'',className:'',email:r.profile.email});await expect(page.locator('#recoveryAnswers')).toBeVisible();expect(b.emails).toEqual([]);
  }finally{await context.close();}
- const legacy=await browser.newContext();await install(legacy,b,{oldBackend:true});const oldPage=await legacy.newPage();try{await oldPage.goto('/');await fill(oldPage,r.profile);await oldPage.locator('#openReflectionRecovery').click();await oldPage.locator('#recoverySend').click();await expect(oldPage.locator('#recoveryNotice')).toContainText('更新現有 Google Apps Script');await expect(oldPage.locator('#recoveryAnswers')).toHaveCount(0);}finally{await legacy.close();}
+ const legacy=await browser.newContext();await install(legacy,b,{oldBackend:true});const oldPage=await legacy.newPage();try{await oldPage.goto('/');await fill(oldPage,r.profile);await oldPage.locator('#openReflectionRecovery').click();await expect(oldPage.locator('#recoveryNotice')).toContainText('免驗證碼版本');await expect(oldPage.locator('#recoveryAnswers')).toHaveCount(0);await expect(oldPage.locator('#recoveryCode')).toHaveCount(0);}finally{await legacy.close();}
 });

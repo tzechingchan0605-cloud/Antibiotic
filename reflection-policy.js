@@ -1,6 +1,8 @@
 // Shared by the website and generated Apps Script. No browser or Google service calls.
 export function normaliseIdentity(value){return typeof value==='string'?value.normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' '):'';}
 export function matchesProfile(record,profile){return ['name','className','email'].some(key=>normaliseIdentity(profile?.[key])&&normaliseIdentity(profile[key])===normaliseIdentity(record.profile?.[key]));}
+export function profileMatchCount(record,profile){return ['name','className','email'].filter(key=>normaliseIdentity(profile?.[key])&&normaliseIdentity(profile[key])===normaliseIdentity(record.profile?.[key])).length;}
+export function recoveryProfileKey(profile){return JSON.stringify(['name','className','email'].map(key=>normaliseIdentity(profile?.[key])));}
 export function selectReflectionRecord(records){
  const rows=records.filter(r=>r.moduleId==='VL_BIO_ANTIBIOTICS'&&r.demo===false&&r.submittedAt).slice().sort((a,b)=>Date.parse(b.submittedAt)-Date.parse(a.submittedAt)||a.id.localeCompare(b.id));
  if(!rows.length)return null;

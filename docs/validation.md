@@ -317,3 +317,20 @@ Executed evidence:
 - All ten material checksums and 24 real PDF pages passed again, including Word/PDF pagination, fonts, labels, answer spaces, red/blue styling and physical diameter measurements. Paper content remains version 12; build-source fingerprints are refreshed.
 
 No tests read or write production student records or send real email. Production Google Apps Script owner authentication is unavailable here: GitHub publication does not update its deployed code or grant MailApp scope. Owner authorization and update of the same deployment, followed by authorized real-mail testing and importing the teacher's marked files, remain necessary. Follow [the upgrade and teacher workflow](reflection-recovery.md). Existing downloaded Excel files are never modified automatically.
+
+
+## 2026-12-01 follow-up — owner-requested one-field recovery, no verification
+
+This follow-up supersedes the earlier email-code recovery instructions. The owner explicitly requested recovery without verified identity: any matching name, class/student number or email is sufficient. The existing form now enables recovery from a single field while retaining all normal new-inquiry requirements. If more fields are supplied, the most matching student-data group is preferred without making those fields mandatory; equally matching people produce simple name/class/masked-email choices before answers. Ranking remains highest score within the selected student's submissions, followed by original submission time, with provisional score coverage retained.
+
+All OTP sending/checking and MailApp usage were removed from both generated collectors and the active interface. The new `reflection-profile-v2` capability prevents accidentally invoking the old code-verification protocol. Matching is explicitly not labelled authenticated identity. The short-lived selected-record session still binds updates to the chosen original ID/profile/version and its confirmation checkbox. Supplement metadata truthfully records `profile-match-no-verification`.
+
+Validation:
+
+- All 91 Node tests passed, including any-single-field lookup, additional-field disambiguation, no mail calls or email-code functions in either collector, shared-class selection, session expiry, highest/tied/zero/unmarked selection, one-row completed Excel and full data-preservation/idempotency cases.
+- All 28 browser cases passed (4.0 minutes). A focused three-case rerun also passed (11.2 seconds) after the final best-match preference update. The mobile supplement view was visually inspected without horizontal overflow.
+- All ten new material checksums and all 24 actual PDF pages passed. Lesson wording, questions, rubric versions and worksheet material version 12 remain unchanged; generated source fingerprints are refreshed.
+- The prior actual XLSX recalculation results still apply: `reports.js`, `rubric.js` and score import/export formulas were not changed in this follow-up. Browser export checks exercise the new selection path using genuine XLSX files.
+- GPT-6.1 Sol high reasoning independently reviewed the current data-preservation changes read-only and found no new update/idempotency defect. Additional isolated checks covered switching matched groups and rejected cross-record IDs.
+
+No production records or real email were used. GitHub publication updates the frontend and downloadable collector source, not the already deployed Google project. The owner must publish the revised code to the same existing Apps Script deployment once; no MailApp authorization, password reset, spreadsheet migration or endpoint change is required. Teacher class reads and score imports retain their existing password protection. See [current recovery instructions](reflection-recovery.md).

@@ -59,9 +59,9 @@ function cloudStatus(status){cloudState=status;const key={unconfigured:'cloudUnc
 const cloud=createCloudSync({endpoint:CLOUD_ENDPOINT,status:cloudStatus});
 const reflectionRecovery=createReflectionRecovery({host:$('#reflectionRecovery'),cloud,getLanguage:()=>language,onLanguageChange:()=>relabel(),onClose:()=>{$('#loginForm').hidden=false;}});
 function entryProfile(){return {name:$('#profileName').value.trim(),className:$('#profileClass').value.trim(),email:$('#profileEmail').value.trim().toLowerCase()};}
-function updateEntryChoices(){const valid=$('#loginForm').checkValidity();$('#studentEntryChoices').hidden=!valid;$('#openReflectionRecovery').hidden=isTeacher(entryProfile());}
+function updateEntryChoices(){const profile=entryProfile(),any=Object.values(profile).some(Boolean),valid=$('#loginForm').checkValidity();$('#studentEntryChoices').hidden=!any;$('#loginForm button[type=submit]').hidden=!valid;$('#openReflectionRecovery').hidden=!any||isTeacher(profile);}
 $('#loginForm').addEventListener('input',updateEntryChoices);
-$('#openReflectionRecovery').onclick=()=>{if(!$('#loginForm').reportValidity()||isTeacher(entryProfile()))return;$('#loginForm').hidden=true;reflectionRecovery.open(entryProfile());};
+$('#openReflectionRecovery').onclick=()=>{const profile=entryProfile();if(!Object.values(profile).some(Boolean)||isTeacher(profile))return;$('#loginForm').hidden=true;reflectionRecovery.open(profile);};
 function toast(key){$('#toast').dataset.i18n=key;$('#toast').textContent=t(key);$('#toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').hidden=true,4500);}
 function guide(key,target){
  toast(key);if(typeof target==='string')target=$(target);if(!target)return;

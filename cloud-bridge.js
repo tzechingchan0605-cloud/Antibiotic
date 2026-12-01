@@ -123,7 +123,7 @@ export function createCloudBridge(endpoint, options = {}) {
   async function request(action, payload) {
     if (disposed) throw new Error('CLOUD_BRIDGE_DISPOSED');
     await connect();
-    if(['recoveryStart','recoveryVerify','recoverySubmit'].includes(action)&&!capabilities.includes('reflection-v1'))throw Error('RECOVERY_BACKEND_UPDATE_REQUIRED');
+    if(['recoveryLookup','recoveryChoose','recoverySubmit'].includes(action)&&!capabilities.includes('reflection-profile-v2'))throw Error('RECOVERY_BACKEND_UPDATE_REQUIRED');
     if(action==='gradesImport'&&!capabilities.includes('grades-v1'))throw Error('RECOVERY_BACKEND_UPDATE_REQUIRED');
     if (disposed) throw new Error('CLOUD_BRIDGE_DISPOSED');
     const requestId = identifier();
@@ -145,8 +145,8 @@ export function createCloudBridge(endpoint, options = {}) {
   }
 
   return {
-    recoveryStart: payload=>request('recoveryStart',payload),
-    recoveryVerify: payload=>request('recoveryVerify',payload),
+    recoveryLookup: payload=>request('recoveryLookup',payload),
+    recoveryChoose: payload=>request('recoveryChoose',payload),
     recoverySubmit: payload=>request('recoverySubmit',payload),
     gradesImport: payload=>request('gradesImport',payload),
     save: record => request('save', { record }),

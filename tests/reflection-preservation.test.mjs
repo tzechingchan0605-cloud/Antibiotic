@@ -27,22 +27,21 @@ function record(id = 'preserve_student_01', email = 'preserve@school.edu.hk') {
   return value;
 }
 
-function verify(backend, value) {
-  const start = backend.context.startReflectionRecovery(value.profile, value.profile.email);
-  const code = backend.emails.at(-1).body.match(/\b\d{6}\b/)[0];
-  return backend.context.verifyReflectionRecovery(start.challengeId, code);
+function lookup(backend,value){
+ const found=backend.context.lookupReflectionRecovery(value.profile);
+ return found.selection?found:backend.context.chooseReflectionRecovery(found.token,backend.context.digest_(backend.context.recoveryProfileKey(value.profile)));
 }
 
 function stored(backend, id) {
   return plain(backend.context.listRecords(password, '', 25).records.find(value => value.id === id));
 }
 
-test('lookup and verification never write research records, payloads or grades', () => {
+test('lookup and selection never write research records, payloads or grades', () => {
   const backend = backendMock(source), value = record();
   backend.context.saveRecord(value);
   const before = snapshot(backend), flushes = backend.flushes;
-  const verified = verify(backend, value);
-  assert.equal(verified.selection.record.id, value.id);
+  const matched = lookup(backend, value);
+  assert.equal(matched.selection.record.id, value.id);
   assert.deepEqual(snapshot(backend), before);
   assert.equal(backend.flushes, flushes);
 });
@@ -52,8 +51,8 @@ test('supplement preserves every unrelated field, raw text, original snapshots a
   backend.context.saveRecord(value);
   backend.context.saveRecord(peer);
   const initialChunks = plain(backend.sheets.get('VL4_PayloadChunks').rows);
-  const verified = verify(backend, value), text = '  補交答案\n選擇、繁殖及遺傳。  ';
-  const result = plain(backend.context.submitReflectionRecovery(verified.token, value.id, value.version, text, true, 'a'.repeat(32)));
+  const matched = lookup(backend, value), text = '  補交答案\n選擇、繁殖及遺傳。  ';
+  const result = plain(backend.context.submitReflectionRecovery(matched.token, value.id, value.version, text, true, 'a'.repeat(32)));
   const updated = result.record;
   const expected = {...plain(value), answers: {...value.answers, reflection: text}};
   const unrelated = {...updated};
@@ -71,7 +70,7 @@ test('supplement preserves every unrelated field, raw text, original snapshots a
   assert.deepEqual(plain(backend.sheets.get('VL4_PayloadChunks').rows.slice(0, initialChunks.length)), initialChunks);
 
   const after = snapshot(backend);
-  const retry = backend.context.submitReflectionRecovery(verified.token, value.id, value.version, 'different retry text', true, 'a'.repeat(32));
+  const retry = backend.context.submitReflectionRecovery(matched.token, value.id, value.version, 'different retry text', true, 'a'.repeat(32));
   assert.equal(retry.alreadyCompleted, true);
   assert.deepEqual(plain(retry.record), updated);
   backend.context.saveRecord({...value, version: updated.version});
@@ -80,16 +79,16 @@ test('supplement preserves every unrelated field, raw text, original snapshots a
   assert.deepEqual(snapshot(backend), after);
 });
 
-test('a changed record version or a different inquiry cannot receive a verified supplement', () => {
+test('a changed record version or a different inquiry cannot receive a matched supplement', () => {
   const backend = backendMock(source), value = record(), peer = record('preserve_peer_0002', 'peer@school.edu.hk');
   backend.context.saveRecord(value);
   backend.context.saveRecord(peer);
-  const verified = verify(backend, value);
+  const matched = lookup(backend, value);
   const newer = {...value, version: value.version + 1, unknownResearchEvidence: {latest: 'retain'}};
   backend.context.saveRecord(newer);
   const before = snapshot(backend);
-  assert.throws(() => backend.context.submitReflectionRecovery(verified.token, value.id, value.version, 'text', true, 'a'.repeat(32)), /RECORD_CHANGED/);
-  assert.throws(() => backend.context.submitReflectionRecovery(verified.token, peer.id, peer.version, 'text', true, 'a'.repeat(32)), /REFLECTION_REQUEST_INVALID/);
+  assert.throws(() => backend.context.submitReflectionRecovery(matched.token, value.id, value.version, 'text', true, 'a'.repeat(32)), /RECORD_CHANGED/);
+  assert.throws(() => backend.context.submitReflectionRecovery(matched.token, peer.id, peer.version, 'text', true, 'a'.repeat(32)), /REFLECTION_REQUEST_INVALID/);
   assert.deepEqual(snapshot(backend), before);
   assert.deepEqual(stored(backend, value.id), newer);
 });
@@ -98,19 +97,19 @@ test('interrupted supplement writes retain the last readable record and retries 
   for (const failAt of [1, 2]) {
     const backend = backendMock(source), value = record();
     backend.context.saveRecord(value);
-    const verified = verify(backend, value), flush = backend.context.SpreadsheetApp.flush;
+    const matched = lookup(backend, value), flush = backend.context.SpreadsheetApp.flush;
     let calls = 0;
     backend.context.SpreadsheetApp.flush = () => {
       flush();
       if (++calls === failAt) throw Error('SIMULATED_STORAGE_FAILURE');
     };
-    assert.throws(() => backend.context.submitReflectionRecovery(verified.token, value.id, value.version, 'safe reflection', true, 'a'.repeat(32)), /SIMULATED_STORAGE_FAILURE/);
+    assert.throws(() => backend.context.submitReflectionRecovery(matched.token, value.id, value.version, 'safe reflection', true, 'a'.repeat(32)), /SIMULATED_STORAGE_FAILURE/);
     backend.context.SpreadsheetApp.flush = flush;
     const readable = stored(backend, value.id);
     assert.deepEqual(readable.original, value.original);
     assert.deepEqual(readable.measurements, value.measurements);
     if (failAt === 1) assert.deepEqual(readable, value);
-    const retry = backend.context.submitReflectionRecovery(verified.token, value.id, value.version, 'safe reflection', true, 'a'.repeat(32));
+    const retry = backend.context.submitReflectionRecovery(matched.token, value.id, value.version, 'safe reflection', true, 'a'.repeat(32));
     assert.equal(retry.record.version, value.version + 1);
     assert.equal(retry.record.events.filter(event => event.type === 'reflection_supplemented').length, 1);
     assert.deepEqual(plain(retry.record.original), value.original);
@@ -147,10 +146,10 @@ test('historical student-supplied assessments are never treated as authenticated
   value.teacherAssessment = {state: 'graded', total: 29, manual: {observation: 2, reflection: 8}};
   // Simulate an old payload saved before the public writer rejected server fields.
   backend.context.writeRecordLocked_(value);
-  const before = snapshot(backend), verified = verify(backend, value);
-  assert.equal(verified.selection.scoreComplete, false);
-  assert.equal(verified.selection.reason, 'provisional');
-  assert.equal(verified.selection.record.teacherAssessment, undefined);
+  const before = snapshot(backend), matched = lookup(backend, value);
+  assert.equal(matched.selection.scoreComplete, false);
+  assert.equal(matched.selection.reason, 'provisional');
+  assert.equal(matched.selection.record.teacherAssessment, undefined);
   assert.equal(stored(backend, value.id).teacherAssessment, undefined);
   assert.deepEqual(snapshot(backend), before);
   backend.context.importTeacherAssessments(password, [{id: value.id, rubricVersion: 4, state: 'ungraded', total: null, manual: {observation: null, reflection: null}}]);

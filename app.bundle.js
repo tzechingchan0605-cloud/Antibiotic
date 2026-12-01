@@ -23814,16 +23814,14 @@ var language = "zh";
 var pair = (zh, en) => [zh, en];
 var text = (value) => Array.isArray(value) ? language === "en" ? glossEnglish(value[1]) : value[0] : String(value ?? "");
 var L = {
+  recoverySearching: pair("\u6B63\u5728\u641C\u5C0B\u76F8\u7B26\u7684\u905E\u4EA4\u7D00\u9304\u2026\u2026", "Finding matching submissions\u2026"),
+  recoveryChoosePerson: pair("\u627E\u5230\u591A\u4F4D\u5B78\u751F\u7684\u76F8\u7B26\u7D00\u9304\uFF0C\u8ACB\u9078\u64C7\u672C\u4EBA\u7684\u59D3\u540D\u53CA\u73ED\u5225\u5B78\u865F\u3002", "Records for more than one student match. Select your own name and class/student number."),
+  recoveryMatched: pair("\u5DF2\u627E\u5230\u76F8\u7B26\u7D00\u9304\u3002\u8ACB\u6838\u5C0D\u539F\u6709\u7B54\u6848\uFF0C\u518D\u52FE\u9078\u672C\u4EBA\u78BA\u8A8D\u4EE5\u88DC\u4EA4\u53CD\u601D\u3002", "A matching record was found. Check the original answers, then confirm it is your record to submit a reflection."),
+  recoverySearchAgain: pair("\u91CD\u65B0\u641C\u5C0B", "Search again"),
+  recoveryEntryHint: pair("\u88DC\u4EA4\u53CD\u601D\uFF1A\u59D3\u540D\u3001\u73ED\u5225\u5B78\u865F\u6216\u96FB\u90F5\u4EFB\u4E00\u9805\u76F8\u7B26\u5373\u53EF\u3002", "Missing reflection: a matching name, class/student number or email is enough."),
   startInvestigation: pair("\u958B\u59CB\u63A2\u7A76", "Start inquiry"),
   recoveryTitle: pair("\u88DC\u4EA4\u53CD\u601D", "Submit a missing reflection"),
   recoveryBack: pair("\u8FD4\u56DE\u6838\u5C0D\u500B\u4EBA\u8CC7\u6599", "Back to check personal details"),
-  recoveryVerifyNote: pair("\u8ACB\u8F38\u5165\u820A\u7D00\u9304\u5DF2\u767B\u8A18\u7684\u96FB\u90F5\u4EE5\u63A5\u6536\u9A57\u8B49\u78BC\u3002\u59D3\u540D\u3001\u73ED\u5225\u6216\u96FB\u90F5\u4EFB\u4E00\u9805\u76F8\u7B26\u53EF\u641C\u5C0B\uFF1B\u9A57\u8B49\u6210\u529F\u524D\u4E0D\u6703\u986F\u793A\u4F5C\u7B54\u3002\u7121\u6CD5\u9A57\u8B49\u6642\u8ACB\u806F\u7D61\u8001\u5E2B\u3002", "Enter the email registered on your earlier record to receive a code. Search can match your name, class or email; answers remain hidden until verification. Contact your teacher if you cannot verify ownership."),
-  recoveryRegisteredEmail: pair("\u820A\u7D00\u9304\u5DF2\u767B\u8A18\u7684\u96FB\u90F5", "Email registered on your earlier record"),
-  recoverySend: pair("\u5BC4\u9001\u9A57\u8B49\u78BC", "Send verification code"),
-  recoveryCodeSent: pair("\u5982\u627E\u5230\u7B26\u5408\u7684\u7D00\u9304\uFF0C\u9A57\u8B49\u78BC\u6703\u5BC4\u81F3\u8A72\u7D00\u9304\u5DF2\u767B\u8A18\u7684\u96FB\u90F5\uFF0C10 \u5206\u9418\u5167\u6709\u6548\u3002\u6536\u4E0D\u5230\u6216\u7121\u6CD5\u78BA\u8A8D\u6642\uFF0C\u8ACB\u806F\u7D61\u8001\u5E2B\uFF1B\u8ACB\u52FF\u4F7F\u7528\u4ED6\u4EBA\u7684\u96FB\u90F5\u3002", "If a matching record is found, a code is sent to its registered email and is valid for 10 minutes. Contact your teacher if no code arrives or ownership cannot be confirmed. Use only your own email."),
-  recoveryCode: pair("\u516D\u4F4D\u6578\u9A57\u8B49\u78BC", "Six-digit verification code"),
-  recoveryVerify: pair("\u9A57\u8B49\u4E26\u67E5\u770B\u7D00\u9304", "Verify and view record"),
-  recoveryVerified: pair("\u96FB\u90F5\u8EAB\u4EFD\u5DF2\u9A57\u8B49\u3002\u8ACB\u6838\u5C0D\u539F\u7D00\u9304\u5F8C\u518D\u78BA\u8A8D\u88DC\u4EA4\u3002", "Email ownership verified. Check the original record before confirming."),
   recoveryOriginalTime: pair("\u539F\u59CB\u905E\u4EA4\u6642\u9593\uFF1A", "Original submission time:"),
   recoveryScore: pair("\u539F\u7D00\u9304\u5206\u6578", "Recorded score"),
   recoveryUnmarked: pair("\u672A\u8A55\u5206", "Unmarked"),
@@ -23837,13 +23835,10 @@ var L = {
   recoveryConfirm: pair("\u9019\u662F\u672C\u4EBA\u7684\u4F5C\u7B54\u7D00\u9304\uFF0C\u6211\u78BA\u8A8D\u8981\u70BA\u9019\u6B21\u905E\u4EA4\u88DC\u4EA4\u53CD\u601D\u3002", "This is my own answer record. I confirm that I want to submit a reflection for this submission."),
   recoverySubmit: pair("\u78BA\u8A8D\u88DC\u4EA4\u53CD\u601D", "Submit reflection for this record"),
   recoveryCompleted: pair("\u5DF2\u5B8C\u6210\uFF1A\u9019\u6B21\u905E\u4EA4\u7684\u53CD\u601D\u5DF2\u4FDD\u5B58\u3002", "Completed: a reflection is already saved for this submission."),
-  recoveryBackendRequired: pair("\u88DC\u4EA4\u529F\u80FD\u9700\u8981\u64C1\u6709\u4EBA\u66F4\u65B0\u73FE\u6709 Google Apps Script \u4E26\u6388\u6B0A\u5BC4\u9001\u9A57\u8B49\u78BC\u3002\u539F\u6709\u958B\u59CB\u63A2\u7A76\u529F\u80FD\u4ECD\u53EF\u4F7F\u7528\uFF1B\u8ACB\u806F\u7D61\u8001\u5E2B\u3002", "The owner must update the existing Google Apps Script and authorize verification emails. Start inquiry remains available. Please contact your teacher."),
-  recoveryRateLimit: pair("\u9A57\u8B49\u78BC\u8981\u6C42\u904E\u65BC\u983B\u5BC6\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66\u6216\u806F\u7D61\u8001\u5E2B\u3002", "Too many code requests. Try again later or contact your teacher."),
-  recoveryVerificationFailed: pair("\u9A57\u8B49\u78BC\u4E0D\u6B63\u78BA\uFF0C\u6216\u7121\u6CD5\u78BA\u8A8D\u7D00\u9304\u5C6C\u65BC\u4F60\u3002\u8ACB\u6838\u5C0D\uFF1B\u4ECD\u672A\u80FD\u9A57\u8B49\u6642\u8ACB\u806F\u7D61\u8001\u5E2B\u3002", "The code is incorrect or ownership could not be confirmed. Check your details; contact your teacher if verification still fails."),
-  recoveryExpired: pair("\u9A57\u8B49\u5DF2\u904E\u671F\uFF0C\u8ACB\u8FD4\u56DE\u4E26\u91CD\u65B0\u9A57\u8B49\u3002", "Verification expired. Go back and verify again."),
-  recoveryChanged: pair("\u539F\u7D00\u9304\u5DF2\u66F4\u65B0\uFF0C\u8ACB\u8FD4\u56DE\u91CD\u65B0\u9A57\u8B49\u53CA\u6838\u5C0D\u5F8C\u518D\u88DC\u4EA4\u3002", "The original record has changed. Go back, verify and check again before submitting."),
-  recoveryContact: pair("\u672A\u80FD\u78BA\u8A8D\u5408\u9069\u7684\u7D00\u9304\uFF0C\u8ACB\u806F\u7D61\u8001\u5E2B\u6838\u5C0D\u3002", "A suitable record could not be confirmed. Contact your teacher."),
-  recoveryMailFailed: pair("\u66AB\u6642\u7121\u6CD5\u5BC4\u51FA\u9A57\u8B49\u78BC\uFF0C\u8ACB\u806F\u7D61\u8001\u5E2B\u6AA2\u67E5\u5BC4\u4FE1\u6388\u6B0A\u53CA\u914D\u984D\u3002", "The verification email could not be sent. Ask your teacher to check mail authorization and quota."),
+  recoveryBackendRequired: pair("\u88DC\u4EA4\u529F\u80FD\u9700\u8981\u8001\u5E2B\u66F4\u65B0\u73FE\u6709 Google Apps Script \u81F3\u514D\u9A57\u8B49\u78BC\u7248\u672C\u3002\u539F\u6709\u958B\u59CB\u63A2\u7A76\u529F\u80FD\u4ECD\u53EF\u4F7F\u7528\uFF1B\u8ACB\u806F\u7D61\u8001\u5E2B\u3002", "Your teacher must update the existing Google Apps Script to the version without verification codes. Start inquiry remains available. Please contact your teacher."),
+  recoveryExpired: pair("\u672C\u6B21\u88DC\u4EA4\u9023\u7DDA\u5DF2\u904E\u671F\uFF0C\u8ACB\u8FD4\u56DE\u91CD\u65B0\u641C\u5C0B\u3002", "This recovery session expired. Go back and search again."),
+  recoveryChanged: pair("\u539F\u7D00\u9304\u5DF2\u66F4\u65B0\uFF0C\u8ACB\u8FD4\u56DE\u91CD\u65B0\u641C\u5C0B\u53CA\u6838\u5C0D\u5F8C\u518D\u88DC\u4EA4\u3002", "The original record has changed. Go back, search and check again before submitting."),
+  recoveryContact: pair("\u627E\u4E0D\u5230\u76F8\u7B26\u7684\u5DF2\u905E\u4EA4\u7D00\u9304\uFF0C\u8ACB\u6838\u5C0D\u8F38\u5165\u8CC7\u6599\u6216\u806F\u7D61\u8001\u5E2B\u3002", "No matching submitted record was found. Check your details or contact your teacher."),
   recoveryFailed: pair("\u672A\u80FD\u5B8C\u6210\u96F2\u7AEF\u64CD\u4F5C\u3002\u8ACB\u6AA2\u67E5\u7DB2\u7D61\u5F8C\u91CD\u8A66\uFF1B\u91CD\u8A66\u53EA\u6703\u66F4\u65B0\u540C\u4E00\u7B46\u7D00\u9304\u3002\u4ECD\u6709\u554F\u984C\u8ACB\u806F\u7D61\u8001\u5E2B\u3002", "The cloud operation did not complete. Check your connection and retry; retries update the same record. Contact your teacher if the problem continues."),
   importAssessments: pair("\u532F\u5165\u5DF2\u8A55\u6539 Excel \u5206\u6578", "Import scores from marked Excel"),
   importAssessmentsNote: pair("\u53EA\u5F9E\u539F\u7DB2\u7AD9\u532F\u51FA\u7684\u6559\u5E2B\u8A55\u5206\u9801\u6309\u7D00\u9304 ID \u540C\u6B65\uFF1B\u4E0D\u4EE5\u59D3\u540D\u6216\u73ED\u5225\u914D\u5C0D\u3002\u7A7A\u767D\uFF0F\u5F85\u8A55\u4FDD\u7559\u672A\u8A55\u5206\uFF0C0 \u4FDD\u7559\u96F6\u5206\u3002\u532F\u5165\u5F8C\u8ACB\u91CD\u65B0\u8B80\u53D6\u3002", "Synchronize by record ID from the teacher-scoring sheets in an original website export. Names/classes are not used for matching. Blank/pending stays unmarked; 0 remains zero. Refresh after importing."),
@@ -25184,14 +25179,15 @@ function teacherRowsMarkup(records, language2 = "zh") {
 // reflection-recovery.js
 var esc3 = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 function createReflectionRecovery({ host, cloud: cloud2, getLanguage, onClose, onLanguageChange }) {
-  let profile, epoch = 0, stage = "email", challenge = "", token = "", selection = null, registeredEmail = "", draft = "", confirmed = false, busy = false, error = "", requestId = "";
+  let profile, epoch = 0, stage = "loading", token = "", selection = null, choices = [], draft = "", confirmed = false, busy = false, error = "", requestId = "";
   const t2 = (key) => L[key]?.[getLanguage() === "en" ? 1 : 0] || key;
-  const errorText = (err) => t2({ RECOVERY_BACKEND_UPDATE_REQUIRED: "recoveryBackendRequired", VERIFICATION_RATE_LIMIT: "recoveryRateLimit", VERIFICATION_FAILED: "recoveryVerificationFailed", VERIFICATION_EXPIRED: "recoveryExpired", VERIFICATION_REQUIRED: "recoveryExpired", RECORD_CHANGED: "recoveryChanged", CONTACT_TEACHER: "recoveryContact", VERIFICATION_EMAIL_UNAVAILABLE: "recoveryMailFailed" }[err.message] || "recoveryFailed");
+  const errorText = (err) => t2({ RECOVERY_BACKEND_UPDATE_REQUIRED: "recoveryBackendRequired", RECOVERY_SESSION_EXPIRED: "recoveryExpired", RECOVERY_SESSION_REQUIRED: "recoveryExpired", RECORD_CHANGED: "recoveryChanged", CONTACT_TEACHER: "recoveryContact" }[err.message] || "recoveryFailed");
   function close() {
     epoch++;
     profile = null;
-    token = challenge = "";
+    token = "";
     selection = null;
+    choices = [];
     draft = "";
     confirmed = false;
     busy = false;
@@ -25215,12 +25211,32 @@ function createReflectionRecovery({ host, cloud: cloud2, getLanguage, onClose, o
       }
     }
   }
+  function accept(result) {
+    if (!result?.ok || typeof result.token !== "string") throw Error("RECOVERY_INVALID_RESPONSE");
+    token = result.token;
+    if (result.selection?.record?.submittedAt) {
+      selection = result.selection;
+      stage = "record";
+      requestId = crypto.randomUUID().replaceAll("-", "");
+      draft = "";
+      confirmed = false;
+    } else if (Array.isArray(result.choices) && result.choices.length) {
+      choices = result.choices;
+      stage = "choice";
+    } else throw Error("RECOVERY_INVALID_RESPONSE");
+  }
+  function lookup() {
+    return run(async (generation2) => {
+      const result = await cloud2.recoveryLookup({ profile });
+      if (generation2 === epoch) accept(result);
+    });
+  }
   function render() {
     if (!profile) return;
     host.hidden = false;
     const lang = getLanguage(), r = selection?.record, complete = !!r?.reflectionSubmittedAt;
     const score = r?.teacherAssessment?.state === "graded" ? String(r.teacherAssessment.total) + " / " + r.teacherAssessment.max : r?.teacherAssessment?.state === "ungraded" ? t2("recoveryUnmarked") : t2("recoveryScoreUnknown");
-    host.innerHTML = `<button type="button" id="recoveryLanguage" class="language-button">\u4E2D\u6587 / English</button><button type="button" id="recoveryBack" class="text-button">\u2190 ${esc3(t2("recoveryBack"))}</button><h2>${esc3(t2("recoveryTitle"))}</h2><p id="recoveryNotice" class="note" role="status">${esc3(error || t2(stage === "email" ? "recoveryVerifyNote" : stage === "code" ? "recoveryCodeSent" : "recoveryVerified"))}</p>` + (stage === "email" || stage === "code" ? `<label class="field">${esc3(t2("recoveryRegisteredEmail"))}<input id="recoveryEmail" type="email" required autocomplete="email" value="${esc3(registeredEmail)}" ${busy ? "disabled" : ""}></label><button type="button" class="secondary" id="recoverySend" ${busy ? "disabled" : ""}>${esc3(t2("recoverySend"))}</button>${stage === "code" ? `<label class="field">${esc3(t2("recoveryCode"))}<input id="recoveryCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" ${busy ? "disabled" : ""}></label><button type="button" class="primary" id="recoveryVerify" ${busy ? "disabled" : ""}>${esc3(t2("recoveryVerify"))}</button>` : ""}` : `<section id="recoverySelected"><p><strong>${esc3(t2("recoveryOriginalTime"))}</strong> ${esc3(updatedTime(r.submittedAt, lang))}</p><p>${esc3(t2("recoveryScore"))}\uFF1A<strong>${esc3(score)}</strong></p><p id="recoverySelectionReason" class="note">${esc3(t2(selection.reason === "highest" ? "recoveryHighest" : selection.reason === "latestUnmarked" ? "recoveryAllUnmarked" : "recoveryProvisional"))}</p><p>${esc3(t2(selection.isLatest ? "recoveryIsLatest" : "recoveryIsOlder"))}${selection.isLatest ? "" : ` ${esc3(updatedTime(selection.latestSubmittedAt, lang))}`}</p><p class="note">${esc3(t2("recordId"))}\uFF1A${esc3(r.id)}</p><details open><summary>${esc3(t2("recoveryOriginalAnswers"))}</summary><div id="recoveryAnswers">${renderSubmissionAnswers(r, lang)}</div></details><article class="card"><h3>${esc3(t2("learning"))}</h3>${learningPointsHTML(lang)}</article>${complete ? `<p id="recoveryCompleted" class="note">${esc3(t2("recoveryCompleted"))}</p><button id="recoveryPDF" class="secondary">${esc3(t2("pdf"))}</button>` : `<label class="choice"><input type="checkbox" id="recoveryConfirm" ${confirmed ? "checked" : ""} ${busy ? "disabled" : ""}>${esc3(t2("recoveryConfirm"))}</label><section id="recoveryEditor" ${confirmed ? "" : "hidden"}><label class="field">${esc3(L[r.rubricVersion === 4 ? "reflectionQuestion" : "reflectionQuestionV3"][lang === "en" ? 1 : 0])}<textarea id="recoveryReflection" rows="6" maxlength="2000" ${busy ? "disabled" : ""}>${esc3(draft)}</textarea></label><button type="button" id="recoverySubmit" class="primary" ${busy ? "disabled" : ""}>${esc3(t2("recoverySubmit"))}</button></section>`}</section>`);
+    host.innerHTML = `<button type="button" id="recoveryLanguage" class="language-button">\u4E2D\u6587 / English</button><button type="button" id="recoveryBack" class="text-button">\u2190 ${esc3(t2("recoveryBack"))}</button><h2>${esc3(t2("recoveryTitle"))}</h2><p id="recoveryNotice" class="note" role="status">${esc3(error || t2(stage === "loading" ? "recoverySearching" : stage === "choice" ? "recoveryChoosePerson" : "recoveryMatched"))}</p>` + (stage === "loading" ? `${error ? `<button id="recoveryRetryLookup" class="secondary" ${busy ? "disabled" : ""}>${esc3(t2("recoverySearchAgain"))}</button>` : ""}` : stage === "choice" ? `<div class="recovery-choices">${choices.map((choice) => `<button type="button" class="secondary recovery-person" data-recovery-choice="${esc3(choice.key)}" ${busy ? "disabled" : ""}><strong>${esc3(choice.name)}</strong><span>${esc3(choice.className)}</span><small>${esc3(choice.email)}</small></button>`).join("")}</div>` : `<section id="recoverySelected"><p><strong>${esc3(t2("recoveryOriginalTime"))}</strong> ${esc3(updatedTime(r.submittedAt, lang))}</p><p>${esc3(t2("recoveryScore"))}\uFF1A<strong>${esc3(score)}</strong></p><p id="recoverySelectionReason" class="note">${esc3(t2(selection.reason === "highest" ? "recoveryHighest" : selection.reason === "latestUnmarked" ? "recoveryAllUnmarked" : "recoveryProvisional"))}</p><p>${esc3(t2(selection.isLatest ? "recoveryIsLatest" : "recoveryIsOlder"))}${selection.isLatest ? "" : ` ${esc3(updatedTime(selection.latestSubmittedAt, lang))}`}</p><p class="note">${esc3(t2("recordId"))}\uFF1A${esc3(r.id)}</p><details open><summary>${esc3(t2("recoveryOriginalAnswers"))}</summary><div id="recoveryAnswers">${renderSubmissionAnswers(r, lang)}</div></details><article class="card"><h3>${esc3(t2("learning"))}</h3>${learningPointsHTML(lang)}</article>${complete ? `<p id="recoveryCompleted" class="note">${esc3(t2("recoveryCompleted"))}</p><button id="recoveryPDF" class="secondary">${esc3(t2("pdf"))}</button>` : `<label class="choice"><input type="checkbox" id="recoveryConfirm" ${confirmed ? "checked" : ""} ${busy ? "disabled" : ""}>${esc3(t2("recoveryConfirm"))}</label><section id="recoveryEditor" ${confirmed ? "" : "hidden"}><label class="field">${esc3(L[r.rubricVersion === 4 ? "reflectionQuestion" : "reflectionQuestionV3"][lang === "en" ? 1 : 0])}<textarea id="recoveryReflection" rows="6" maxlength="2000" ${busy ? "disabled" : ""}>${esc3(draft)}</textarea></label><button type="button" id="recoverySubmit" class="primary" ${busy ? "disabled" : ""}>${esc3(t2("recoverySubmit"))}</button></section>`}</section>`);
     host.querySelector("#recoveryLanguage").onclick = () => {
       setLanguage(getLanguage() === "en" ? "zh" : "en");
       onLanguageChange();
@@ -25229,37 +25245,11 @@ function createReflectionRecovery({ host, cloud: cloud2, getLanguage, onClose, o
       close();
       onClose();
     };
-    const email = host.querySelector("#recoveryEmail");
-    if (email) email.oninput = () => registeredEmail = email.value;
-    host.querySelector("#recoverySend")?.addEventListener("click", () => {
-      if (!email.reportValidity()) return;
-      run(async (generation2) => {
-        const result = await cloud2.recoveryStart({ profile, registeredEmail });
-        if (generation2 !== epoch) return;
-        if (!result?.ok || typeof result.challengeId !== "string") throw Error("RECOVERY_INVALID_RESPONSE");
-        challenge = result.challengeId;
-        stage = "code";
-      });
-    });
-    host.querySelector("#recoveryVerify")?.addEventListener("click", () => {
-      const code = host.querySelector("#recoveryCode").value;
-      if (!/^\d{6}$/.test(code)) {
-        error = t2("recoveryVerificationFailed");
-        render();
-        return;
-      }
-      run(async (generation2) => {
-        const result = await cloud2.recoveryVerify({ challengeId: challenge, code });
-        if (generation2 !== epoch) return;
-        if (!result?.ok || typeof result.token !== "string" || !result.selection?.record?.submittedAt) throw Error("RECOVERY_INVALID_RESPONSE");
-        selection = result.selection;
-        token = result.token;
-        stage = "record";
-        requestId = crypto.randomUUID().replaceAll("-", "");
-        draft = "";
-        confirmed = false;
-      });
-    });
+    host.querySelector("#recoveryRetryLookup")?.addEventListener("click", lookup);
+    host.querySelectorAll("[data-recovery-choice]").forEach((button) => button.onclick = () => run(async (generation2) => {
+      const result = await cloud2.recoveryChoose({ token, key: button.dataset.recoveryChoice });
+      if (generation2 === epoch) accept(result);
+    }));
     host.querySelector("#recoveryConfirm")?.addEventListener("change", (event) => {
       confirmed = event.target.checked;
       host.querySelector("#recoveryEditor").hidden = !confirmed;
@@ -25283,10 +25273,9 @@ function createReflectionRecovery({ host, cloud: cloud2, getLanguage, onClose, o
   return { open(value) {
     close();
     profile = structuredClone(value);
-    registeredEmail = profile.email;
-    stage = "email";
+    stage = "loading";
     error = "";
-    render();
+    lookup();
   }, close, refresh: render };
 }
 
@@ -25328,7 +25317,7 @@ async function readTeacherAssessments(bytes, records) {
 }
 
 // paperwork/fingerprint.js
-var PAPER_FINGERPRINT = "ea6242f1c3977c87fad22001464a68fdceaa552190fc63c56e40768ea6ddaf92";
+var PAPER_FINGERPRINT = "9db26d684d157c2f79d6e791e639a52c51fc44455e91c12264dac7c75adf353a";
 
 // inquiry-content.js
 var VARIABLE_OPTIONS = [["disc", "vDisc"], ["sample", "vSample"], ["medium", "vMedium"], ["zone", "vZone"], ["strain", "vStrain"], ["distribution", "vDistribution"], ["preparation", "vPreparation"]];
@@ -26623,7 +26612,7 @@ function createCloudBridge(endpoint, options = {}) {
   async function request(action, payload) {
     if (disposed) throw new Error("CLOUD_BRIDGE_DISPOSED");
     await connect();
-    if (["recoveryStart", "recoveryVerify", "recoverySubmit"].includes(action) && !capabilities.includes("reflection-v1")) throw Error("RECOVERY_BACKEND_UPDATE_REQUIRED");
+    if (["recoveryLookup", "recoveryChoose", "recoverySubmit"].includes(action) && !capabilities.includes("reflection-profile-v2")) throw Error("RECOVERY_BACKEND_UPDATE_REQUIRED");
     if (action === "gradesImport" && !capabilities.includes("grades-v1")) throw Error("RECOVERY_BACKEND_UPDATE_REQUIRED");
     if (disposed) throw new Error("CLOUD_BRIDGE_DISPOSED");
     const requestId = identifier();
@@ -26652,8 +26641,8 @@ function createCloudBridge(endpoint, options = {}) {
     });
   }
   return {
-    recoveryStart: (payload) => request("recoveryStart", payload),
-    recoveryVerify: (payload) => request("recoveryVerify", payload),
+    recoveryLookup: (payload) => request("recoveryLookup", payload),
+    recoveryChoose: (payload) => request("recoveryChoose", payload),
     recoverySubmit: (payload) => request("recoverySubmit", payload),
     gradesImport: (payload) => request("gradesImport", payload),
     save: (record) => request("save", { record }),
@@ -26956,8 +26945,8 @@ function createCloudSync({
     list,
     recoverLocal,
     isConfirmed,
-    recoveryStart: (payload) => getTransport().recoveryStart(payload),
-    recoveryVerify: (payload) => getTransport().recoveryVerify(payload),
+    recoveryLookup: (payload) => getTransport().recoveryLookup(payload),
+    recoveryChoose: (payload) => getTransport().recoveryChoose(payload),
     recoverySubmit: (payload) => getTransport().recoverySubmit(payload),
     gradesImport: (payload) => getTransport().gradesImport(payload),
     get recoveryIssues() {
@@ -27079,15 +27068,17 @@ function entryProfile() {
   return { name: $("#profileName").value.trim(), className: $("#profileClass").value.trim(), email: $("#profileEmail").value.trim().toLowerCase() };
 }
 function updateEntryChoices() {
-  const valid = $("#loginForm").checkValidity();
-  $("#studentEntryChoices").hidden = !valid;
-  $("#openReflectionRecovery").hidden = isTeacher(entryProfile());
+  const profile = entryProfile(), any = Object.values(profile).some(Boolean), valid = $("#loginForm").checkValidity();
+  $("#studentEntryChoices").hidden = !any;
+  $("#loginForm button[type=submit]").hidden = !valid;
+  $("#openReflectionRecovery").hidden = !any || isTeacher(profile);
 }
 $("#loginForm").addEventListener("input", updateEntryChoices);
 $("#openReflectionRecovery").onclick = () => {
-  if (!$("#loginForm").reportValidity() || isTeacher(entryProfile())) return;
+  const profile = entryProfile();
+  if (!Object.values(profile).some(Boolean) || isTeacher(profile)) return;
   $("#loginForm").hidden = true;
-  reflectionRecovery.open(entryProfile());
+  reflectionRecovery.open(profile);
 };
 function toast(key) {
   $("#toast").dataset.i18n = key;

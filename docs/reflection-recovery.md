@@ -1,55 +1,55 @@
-# 補交反思／Verified reflection recovery
+# 補交反思／Reflection recovery without verification codes
 
-本功能沿用 VL4 原紀錄，不建立第二次探究。學生填寫姓名、班別及電郵後，可選「開始探究」或「補交反思」。已登記電郵的擁有者才可查看其紀錄；表單本身不是經驗證登入。
+依擁有人最新要求，學生毋須電郵驗證碼或已驗證登入。沿用原個人資料表單；補交只需姓名、班別學號或電郵任一項與原紀錄相符。開始新探究仍須填妥原有必填資料。
 
-## 現有 Google Apps Script 必須由擁有人更新一次
+## 更新現有 Google Apps Script 一次
 
-GitHub Pages 部署不會改動 Google Apps Script。網站遇到舊收集端時，會顯示需要老師更新的訊息，不會改用不安全的公開搜尋或本機身份代替驗證。
+GitHub Pages 發佈不會修改已部署的 Apps Script。網站遇到舊收集端會顯示免驗證碼版本更新提示，不會呼叫舊寄信流程。
 
-1. 先備份目前原始 VL4 試算表（含 `VL4_Records`、`VL4_PayloadChunks`）。**沿用目前 Apps Script 專案及 SPREADSHEET_ID；不要另建試算表或清除舊資料。**
-2. 從本 repo 的 [VL4-collector-single-file.gs](../google-apps-script/VL4-collector-single-file.gs) 取得完整新版，替換現有專案的 `Code.gs`。它已包含共用補交服務，不要再加入 `reflection-service.gs` 作第二份程式。若沿用兩檔專案，則同步更新 `Code.gs` 與 `Bridge.html`。
-3. 保留既有 Script Properties：`SPREADSHEET_ID`、`ALLOWED_APP_ORIGINS`、密碼 salt/hash 及 `CURSOR_SECRET`。**毋須重設密碼、重跑初始設定或更換收集網址。**
-4. 擁有人在編輯器執行 `authorizeReflectionRecovery_`，授權寄信及試算表存取。此步驟建立 `VL4_Grades`，不發驗證信、不改原答案。寄信限額及學校郵件政策仍可能限制寄送。
-5. 「部署 → 管理部署 → 編輯原有網頁應用程式 → 新版本 → 部署」，沿用原 `/exec`。保留原有執行身分與存取設定。
-6. 用授權的測試帳戶核對收信及完整流程；不要把老師密碼或驗證碼放入聊天、GitHub 或公開截圖。
+1. 先備份目前原始 VL4 試算表（含 `VL4_Records`、`VL4_PayloadChunks`）。**沿用現有專案、試算表、密碼及 /exec，不要另建、清空或搬移學生資料。**
+2. 將本 repo 的 [VL4-collector-single-file.gs](../google-apps-script/VL4-collector-single-file.gs) 完整替換現有專案的 `Code.gs`。它已包含共用服務，不要另加 `reflection-service.gs`。兩檔專案則同步更新 `Code.gs` 與 `Bridge.html`。
+3. 「部署 → 管理部署 → 編輯原有網頁應用程式 → 新版本 → 部署」，沿用原網址。保留原執行身分、存取設定及所有既有 Script Properties。
 
-本工作環境沒有登入擁有人的 Google Apps Script，所以不能代替擁有人授權、更新部署或宣稱正式驗證信已寄出。網站及後端原始碼可先部署至 GitHub。
+**不用執行電郵授權函數、不寄驗證信、不重設密碼。** 新版沒有 MailApp 呼叫。評分分頁在老師首次匯入分數時建立；補交本身不用初始化新分頁。
 
-## 驗證及紀錄選擇
+本工作環境沒有擁有人的 Google Apps Script 登入，不能替擁有人更新部署。GitHub 上的完整程式及網站可直接更新，正式收集端仍需擁有人執行以上步驟。
 
-- 搜尋採姓名、班別、電郵任何一項相符；清除頭尾空白、統一大小寫及 Unicode 字形。
-- 學生須另外確認舊紀錄已登記的電郵；若資料表單電郵填錯，可在驗證步驟改填原電郵。驗證碼只寄到實際紀錄上的電郵，不能轉寄到任意新地址。
-- 驗證前不回傳紀錄 ID、答案、分數、同班名單或候選數量。班別相符不等於紀錄屬於本人。無法驗證時聯絡老師核對；不設繞過驗證的補交通道。
-- 驗證碼 10 分鐘有效、最多五次嘗試，寄送有間隔、每電郵及全服務的限制；驗證成功後使用 15 分鐘短期記憶體權限。碼及權限不存入學生答案、Excel、事件或 localStorage。
-- 驗證後只在同一已驗證電郵的候選紀錄內選擇：最高數值分數優先，同分按**原始遞交時間**最新；0 是有效分數，空白／待評不是 0。
-- 全部候選均已確認未評分時取最新。只要有一筆缺少同步狀態，便顯示「評分資料未齊／暫時選出」，不宣稱已確定最高分。匯入只涵蓋部分紀錄時仍不宣稱資料齊全。
-- 顯示原始時間、分數或未評分、原有答案及原學習重點。若選中的是較早一次，另顯示最新遞交時間。核對及勾選本人確認後才開放反思。已有反思則顯示已完成，不覆寫。
+## 簡化後的學生流程
 
-## 分數存放位置及老師工作
+1. 在原資料表單填寫相同姓名、班別學號或電郵任一項，按「補交反思」。不必另外填舊電郵或收驗證碼。
+2. 搜尋以任一項相符為準，統一大小寫、Unicode 字形及首尾空白。只找同一 VL 已遞交的紀錄，未遞交草稿不列入。
+3. 若多項資料有填寫，優先取相符項數最多的學生資料組，毋須另外增加必填項目。只對應一位學生時直接顯示其選中提交；多位學生同等相符時，先顯示姓名、班別學號及遮罩電郵讓學生點選本人；選取前不顯示作答或分數，不把全班最高分當成該學生的紀錄。
+4. 在選定學生的多次提交中，最高有效數值分數優先，同分用**原始遞交時間**最新的一次。0 是有效分數；空白／待評不是 0。全部已確認未評分時取最新；有任何尚未同步評分的候選時，清楚標示暫時選出，不能確認最高分。
+5. 同頁顯示原始時間、分數狀態、是否最新、原答案及原學習重點。學生勾選本人作答確認後，才開放原有反思題及提交。已有反思顯示「已完成」，不覆蓋。
+6. 找不到紀錄時返回核對輸入或聯絡老師。返回及重新搜尋不建立新探究。
 
-原有人工評分先保存在老師下載、評改的 Excel，**網站不會自動知道離線檔案的分數**。教師儀表板新增「匯入已評改 Excel 分數」，以原網站匯出的「教師評分」頁按紀錄 ID 對應。不同題目／rubric 版本分開檢查，不按姓名、電郵或班別猜測配對。
+這是擁有人指定的**資料配對**，不是身份驗證。系統不顯示「身份已驗證」；知道相符個人資料者可能搜尋到對應紀錄。確認方格是學生本人聲明，不是電郵或學校登入證明。姓名、班別學號或電郵不一致的資料組分開列出，不能在無法判定時自動合併不同人的答案。
 
-成功匯入後，分數及人工分項另外保存在原試算表的 `VL4_Grades`，不塞入或改寫學生原文。空白分項不覆蓋先前已同步的有效分數；首次匯入的空白／待評紀錄明確記為未評分。數字 0 保留為已評零分。已知分數的修正須匯入明確數值。未知 ID、版本不符、非法分數或未計算公式會拒絕匯入。必要時先在 Excel 開啟、重算及儲存，再匯入。
+## 分數及老師工作
 
-選取工作紙不會把老師電腦上所有其他 Excel 自動掃描或上傳；老師需主動選擇已評檔。若曾有多份分散的評分檔，須先核對並匯入所有適用紀錄。尚無法核對的紀錄維持評分資料未齊。
+原有人工評分先保存在老師下載、評改的 Excel，網站不會自動取得離線檔案。教師儀表板的「匯入已評改 Excel 分數」以原網站匯出的教師評分頁按**原紀錄 ID**配對，仍需教師密碼；學生補交免驗證不會解除教師全班讀取或評分匯入的密碼保護。
 
-## 更新、重試及 Excel
+匯入後，分數另存在原試算表 `VL4_Grades`，不改學生原文。空白分項不覆蓋先前有效分數；首次匯入的空白／待評明確保留未評分，0 保留已評零分。未知 ID、版本不符、非法分數或未計算公式會拒絕匯入。必要時在 Excel 開啟、重算及儲存，再匯入。分散於多個檔案的評分須由老師核對及匯入，未齊全時維持暫時選取提示。
 
-補交 API 只接受驗證權限綁定的原紀錄 ID，不接受瀏覽器傳入整份替代答案。伺服器重讀原紀錄，保留姓名、原答案、原始提交時間、原始／首次／最後快照、量度、模型結果、圖片、計時、研究 ID 及原分數；只更新反思、反思時間、版本、保存時間與完成狀態，另附 `reflectionSupplement` 及一項補交事件。原本已存在的反思草稿也保留在補交 metadata；舊 payload 批次保留，不自動清理。
+## 資料保留及 Excel
 
-提交及重試均在同一鎖內更新原索引列。已完成時回傳原已保存反思，不新增第二行或以重試文字覆蓋。學生補交前若原紀錄版本已改，要求重新核對。補交完成後，舊頁面的遲到上傳不得還原／覆蓋補交內容。
+搜尋和選擇不寫入學生資料表、答案、圖像、事件、計時或本機紀錄。伺服器只使用 15 分鐘暫存補交連線保存候選範圍及選定 ID；它不是身份驗證，不存入 localStorage 或 Excel。
 
-網站沒有直接修改老師已下載的 Excel。老師使用「重新讀取全班並匯出 Excel」重新產生報表；答案與補交反思在原 ID 的同一行，狀態為「已完成」。其他真正不同的探究 ID 仍各自保留，不能按學生姓名合併刪除。先前同步的分項及總分保留；已匯入的原總分明確註記為教師評分快照，其公式仍拒絕非法分項。若需重新評補交反思，老師在新 Excel 評改後再次同步。
+提交只接受該次搜尋所選紀錄的 ID，並在鎖內重讀原紀錄；不接受瀏覽器傳入整份替代答案。姓名、原始遞交時間、原答案、原始／首次／最後快照、量度、模型、圖像、計時、研究 ID 及原分數保留。只更新反思、相關提交／保存時間、版本及完成狀態，另附 `reflectionSupplement` 與補交事件；原反思草稿及舊 payload 批次仍保留。補交 metadata 以 `identityMethod: profile-match-no-verification` 如實標示，不能當成已驗證登入。
 
-反思補交不自動增加能力分，不把補交通訊用時加入原活動時間。研究者可依 `reflectionSupplement` 辨認補交資料，另行決定研究分析安排；不冒充原 15–20 分鐘內首次作答。
+重複點擊及重試只更新原索引列。已完成便回傳原已保存反思，不新增另一行，不以重試文字覆寫。原紀錄已被更新則要求重新核對；舊頁面的遲到上傳不能蓋掉已補交內容。
 
-## English operational notes
+老師按「重新讀取全班並匯出 Excel」產生新版報表，答案及補交反思在同一 ID 的同一行，顯示已完成。其他不同探究 ID 仍保留。已同步分項及有註記的原總分快照保留；公式仍拒絕非法分項。舊下載檔不會自動修改，重新評改仍由老師處理。
 
-The owner must replace the existing collector code, run `authorizeReflectionRecovery_` to authorize verification mail, and publish a new version of the **same deployment**, retaining the same spreadsheet, properties and endpoint. GitHub publication alone cannot authorize Google mail or update a deployed Apps Script.
+補交不自動增加能力分或原活動用時；研究者可依補交 metadata 另行核對研究分析安排，不冒充原 15–20 分鐘內首次作答。
 
-Candidate matching is tolerant, but disclosure is restricted to the verified registered mailbox. Selection prefers the highest synchronized score, with original submission time as tie-breaker. Zero is graded; missing scores are unknown, and explicitly unmarked scores remain unmarked. Incomplete coverage is always labelled provisional. Teacher-marked Excel files must be imported by original record ID. Scores are stored separately in `VL4_Grades`.
+## English
 
-Supplement submission patches only the selected original record’s reflection and related completion metadata. Existing answers, evidence, original timestamps, scores and old payloads are retained. Repeated clicks/retries return the same completed record. Re-export the class Excel to obtain one updated answer row for that ID. Existing downloaded files do not update themselves. Re-marking a late reflection remains a teacher decision, not an automatic score increase.
+Students can recover a submission by **any one matching name, class/student number or email**, without an email code or verified login. The existing form accepts a single recovery search field while the normal new-inquiry requirements remain unchanged. More supplied matching fields help resolve shared classes without being mandatory. A unique best-matching student group opens directly; equally matching people produce a simple name/class/masked-email choice before any answers are shown. This is unverified profile matching by the owner's instruction, not authentication.
+
+Highest-score selection, original-time tie-breaking, real zero versus unmarked/unknown scores, student confirmation, same-record reflection patching and idempotent retry remain in place. Teacher class reads and marked-Excel score imports still require the teacher password. Re-export Excel to obtain the reflection in the original answer row. Original evidence and grades are preserved; downloaded files do not update automatically.
+
+Update the code in the **same existing Apps Script deployment** once. No MailApp authorization, verification email, new spreadsheet, password reset or endpoint change is needed. GitHub publication cannot update a deployed Google project on the owner's behalf.
 
 ## 可重跑的隔離檢查
 
@@ -60,4 +60,4 @@ npm run test:xlsx
 node scripts/check-reflection-xlsx.mjs
 ```
 
-實際 Excel 重算需要 LibreOffice（或設定 `SOFFICE_PATH`）；教材重建依賴見 paperwork/README.md。測試不使用正式學生帳戶、密碼或郵件。
+實際 Excel 重算需要 LibreOffice（或 `SOFFICE_PATH`）；教材重建依賴見 paperwork/README.md。測試不使用正式學生帳戶、密碼或郵件。
