@@ -1,3 +1,5 @@
+import {REFLECTION_RECOVERY_ENABLED} from './ui-config.js';
+import {submittedRecordView,isSubmittedRecord,submittedRecordVersion} from './submission-view.js';
 import {createReflectionRecovery} from './reflection-recovery.js';
 import {readTeacherAssessments} from './assessment-import.js';
 import {teacherRowsMarkup,updatedTime} from './teacher-dashboard.js';
@@ -7,10 +9,10 @@ import {MC_QUESTIONS,EFFECTIVE_SAMPLE_OPTIONS,ANALYSIS_FIELDS} from './analysis.
 import {language,t,setLanguage,translate} from './i18n.js';
 import {createExperimentBench} from './experiment-bench.js';
 import {historyFigureMarkup,historyCaptionKey,layoutHistoryLabels} from './history-figure.js';
-import {MODULE_ID,KEYS,SAMPLES,GRID,DEFAULT_POSITIONS,freshRecord,isTeacher,nowISO,clone,toPlatePoint,addCoverage,coverageFraction,placementIssue,generateResult,independentRepeat,validDecimal,validReplicates,confirmMeasurement,allMeasurements,captureOriginal,canonicalRecord} from './model.js';
+import {MODULE_ID,KEYS,SAMPLES,GRID,DEFAULT_POSITIONS,freshRecord,isTeacher,nowISO,clone,toPlatePoint,addCoverage,coverageFraction,placementIssue,generateResult,independentRepeat,validDecimal,validReplicates,confirmMeasurement,allMeasurements,captureOriginal} from './model.js';
 import {CLOUD_ENDPOINT} from './cloud-config.js';
 import {createCloudSync} from './cloud-sync.js';
-import {renderReport,openPrintReport,downloadWorkbook,learningPointsHTML,answerDisplay} from './reports.js';
+import {renderReport,openPrintReport,openSubmittedPrintReport,downloadWorkbook,learningPointsHTML,answerDisplay} from './reports.js';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const span=key=>`<span data-i18n="${key}">${esc(t(key))}</span>`;
@@ -54,14 +56,13 @@ let teacherProfile=null,teacherPassword='',cloudRecords=null,selectedRecord=null
 const paperwork=createPaperworkPanel({host:$('#teacherDialog'),isAuthorised:()=>isTeacher(teacherProfile)&&$('#teacherDialog').open,getLanguage:()=>language});
 const damaged=new Set();
 function readRecords(){try{const rows=JSON.parse(localStorage.getItem(KEYS.records)||'[]');if(!Array.isArray(rows))throw Error();return rows;}catch{damaged.add(KEYS.records);$('#localStatus').textContent=t('storageError');return [];}}
-function studentRecords(){return readRecords().map(canonicalRecord).filter(Boolean);}
 function cloudStatus(status){cloudState=status;const key={unconfigured:'cloudUnconfigured',pending:'cloudPending',syncing:'cloudSyncing',synced:'cloudSynced',error:'cloudError'}[status.key]||'cloudError';for(const id of ['cloudStatus','loginCloudStatus']){$('#'+id).textContent=t(key);$('#'+id).dataset.state=status.key;}$('#retryCloud').hidden=!CLOUD_ENDPOINT;renderFinalCloudStatus();}
 const cloud=createCloudSync({endpoint:CLOUD_ENDPOINT,status:cloudStatus});
 const reflectionRecovery=createReflectionRecovery({host:$('#reflectionRecovery'),cloud,getLanguage:()=>language,onLanguageChange:()=>relabel(),onClose:()=>{$('#loginForm').hidden=false;}});
 function entryProfile(){return {name:$('#profileName').value.trim(),className:$('#profileClass').value.trim(),email:$('#profileEmail').value.trim().toLowerCase()};}
-function updateEntryChoices(){const profile=entryProfile(),any=Object.values(profile).some(Boolean),valid=$('#loginForm').checkValidity();$('#studentEntryChoices').hidden=!any;$('#loginForm button[type=submit]').hidden=!valid;$('#openReflectionRecovery').hidden=!any||isTeacher(profile);}
+function updateEntryChoices(){const profile=entryProfile(),any=Object.values(profile).some(Boolean),valid=$('#loginForm').checkValidity();$('#studentEntryChoices').hidden=!(valid||(REFLECTION_RECOVERY_ENABLED&&any&&!isTeacher(profile)));$('#loginForm button[type=submit]').hidden=!valid;$('#openReflectionRecovery').hidden=!REFLECTION_RECOVERY_ENABLED||!any||isTeacher(profile);const hint=$('#recoveryEntryHint');if(hint)hint.hidden=!REFLECTION_RECOVERY_ENABLED;}
 $('#loginForm').addEventListener('input',updateEntryChoices);
-$('#openReflectionRecovery').onclick=()=>{const profile=entryProfile();if(!Object.values(profile).some(Boolean)||isTeacher(profile))return;$('#loginForm').hidden=true;reflectionRecovery.open(profile);};
+$('#openReflectionRecovery').onclick=()=>{const profile=entryProfile();if(!REFLECTION_RECOVERY_ENABLED||!Object.values(profile).some(Boolean)||isTeacher(profile))return;$('#loginForm').hidden=true;reflectionRecovery.open(profile);};
 function toast(key){$('#toast').dataset.i18n=key;$('#toast').textContent=t(key);$('#toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').hidden=true,4500);}
 function guide(key,target){
  toast(key);if(typeof target==='string')target=$(target);if(!target)return;
@@ -187,7 +188,7 @@ function submissionComplete(){
 }
 $('#submitInquiry').onclick=()=>{if(!state||state.submittedAt||!submissionComplete())return;$('#submitDialog').showModal();};
 $('#cancelSubmit').onclick=()=>$('#submitDialog').close();
-$('#confirmSubmit').onclick=()=>{if(!state||state.submittedAt||!submissionComplete())return;state.submittedAt=nowISO();log('inquiry_submitted');if(!save()){state.submittedAt=null;log('inquiry_submit_failed');return;}$('#submitDialog').close();lockInquiry();renderLearning();};
+$('#confirmSubmit').onclick=()=>{if(!state||state.submittedAt||!submissionComplete())return;state.submittedAt=nowISO();state.inquirySaveVersion=state.version+1;log('inquiry_submitted');if(!save()){state.submittedAt=null;delete state.inquirySaveVersion;log('inquiry_submit_failed');return;}$('#submitDialog').close();lockInquiry();renderLearning();};
 function lockInquiry(){
  $$('main [data-field],main [data-multi],main [data-variable],main [data-mean],main [data-draw]').forEach(el=>el.disabled=el.id!=='reflection');
  for(const id of ['clearDrawing','setupPhoto','saveDesign','orientationNext','designNext','incubate'])$('#'+id).disabled=true;
@@ -195,12 +196,15 @@ function lockInquiry(){
  if(state.phase===3)renderBench();
 }
 function renderFinalCloudStatus(){
- const notice=$('#finalSyncStatus'),retry=$('#retryFinalSync');if(!notice||!retry)return;
- const visible=!!state?.reflectionSubmittedAt&&!state.demo;notice.hidden=!visible;retry.hidden=true;if(!visible)return;
- const confirmed=cloud.isConfirmed({id:state.id,version:state.finalSaveVersion??state.version});
- const key=!CLOUD_ENDPOINT?'finalCloudUnconfigured':confirmed?'finalCloudSaved':cloudState.key==='error'?'finalCloudFailed':'finalCloudPending';
- notice.textContent=t(key);notice.dataset.state=confirmed?'synced':cloudState.key==='error'?'error':'pending';retry.hidden=confirmed||!CLOUD_ENDPOINT;
+ const notice=$('#finalSyncStatus'),retry=$('#retryFinalSync'),heading=$('#completionHeading');if(!notice||!retry)return;
+ const visible=!!state?.submittedAt&&!state.demo;notice.hidden=!visible;retry.hidden=true;if(!visible){if(heading){heading.dataset.i18n='submitted';heading.textContent=t('submitted');}return;}
+ const final=!!state.reflectionSubmittedAt,version=submittedRecordVersion(state),confirmed=cloud.isConfirmed({id:state.id,version});
+ const headingKey=confirmed?(final?'cloudFinalSubmitted':'cloudInquirySubmitted'):'cloudSubmissionPending';
+ if(heading){heading.dataset.i18n=headingKey;heading.textContent=t(headingKey);heading.dataset.state=confirmed?'synced':'pending';}
+ const key=!CLOUD_ENDPOINT?'finalCloudUnconfigured':confirmed?(final?'finalCloudSaved':'inquiryCloudSaved'):cloudState.key==='error'?(final?'finalCloudFailed':'inquiryCloudFailed'):(final?'finalCloudPending':'inquiryCloudPending');
+ notice.textContent=t(key)+(confirmed?` · ${t('submissionVersion')} ${version} · ${t('recordId')} ${state.id}`:'');notice.dataset.state=confirmed?'synced':cloudState.key==='error'?'error':'pending';notice.dataset.submittedVersion=String(version);notice.dataset.recordId=state.id;retry.hidden=confirmed||!CLOUD_ENDPOINT;
 }
+
 function renderLearning(){
  if(!state?.submittedAt)return;$('#learningSection').hidden=false;$('#learningContent').innerHTML=learningPointsHTML(language);
  $('#originalSummary').innerHTML=`<b>${t('experimentResults')}</b><div class="table-wrap">${$('#resultsSummary').innerHTML}</div>`;
@@ -219,43 +223,44 @@ function openTeacher(){
 }
 $('#teacherBack').onclick=openTeacher;$('#closeTeacher').onclick=showLogin;
 $('#teacherDemo').onclick=()=>{paperwork.close();begin(teacherProfile,true);};
-function clearTeacherDetail(){selectedRecord=null;$('#teacherDetail').hidden=true;$('#teacherReport').innerHTML='';$('#teacherRecordVersion').textContent='';}
+function clearTeacherDetail(){selectedRecord=null;$('#teacherDetail').hidden=true;$('#teacherReport').innerHTML='';$('#teacherRecordVersion').textContent='';delete $('#teacherRecordVersion').dataset.recordId;delete $('#teacherRecordVersion').dataset.submittedVersion;}
 function renderTeacherDetail(){
  if(!selectedRecord)return;
- $('#teacherReport').innerHTML=renderReport(selectedRecord,language);$('#teacherDetail').hidden=false;$('#teacherPDF').disabled=!selectedRecord.reflectionSubmittedAt;
- $('#teacherRecordVersion').textContent=`${t(cloudRecords!==null?'teacherCloudVersion':'teacherLocalVersion')} ${selectedRecord.version??0} · ${t('updated')} ${updatedTime(selectedRecord.savedAt,language)} · ${t('recordId')} ${selectedRecord.id}`;
+ try{$('#teacherReport').innerHTML=renderReport(selectedRecord,language);$('#teacherPDF').disabled=false;}
+ catch{$('#teacherReport').textContent=t('teacherReportFailed');$('#teacherPDF').disabled=true;}
+ $('#teacherDetail').hidden=false;
+ const version=submittedRecordVersion(selectedRecord);
+ $('#teacherRecordVersion').textContent=`${t('teacherCloudVersion')} ${version} · ${t('submittedTime')} ${updatedTime(selectedRecord.reflectionSubmittedAt||selectedRecord.submittedAt,language)} · ${t('recordId')} ${selectedRecord.id}`;
+ $('#teacherRecordVersion').dataset.submittedVersion=String(version);$('#teacherRecordVersion').dataset.recordId=selectedRecord.id;
 }
+
 async function readClass(){
  const g=generation,request=++teacherReadRequest;
  const entered=$('#teacherPassword').value;$('#teacherPassword').value='';if(entered)teacherPassword=entered;
- setDashboardStatus('cloudSyncing');if(selectedRecord)$('#teacherRecordVersion').textContent=t('teacherReportRefreshing');
+ setDashboardStatus('teacherCloudReading');
  try{
   const rows=await cloud.list(teacherPassword);
   if(g!==generation||!teacherProfile||request!==teacherReadRequest)return null;
-  cloudRecords=rows;setDashboardStatus('teacherCloudLoaded',rows.length);renderTeacherRows();return rows;
+  cloudRecords=rows;setDashboardStatus('teacherCloudLoaded',rows.filter(isSubmittedRecord).length);renderTeacherRows();return rows;
  }catch{
   if(g!==generation||!teacherProfile||request!==teacherReadRequest)return null;
-  cloudRecords=null;clearTeacherDetail();setDashboardStatus('cloudReadFailed');renderTeacherRows();throw Error('CLASS_READ_FAILED');
+  setDashboardStatus(cloudRecords===null?'cloudReadFailed':'cloudReadFailedRetained');renderTeacherRows();throw Error('CLASS_READ_FAILED');
  }
 }
 $('#refreshCloud').onclick=()=>readClass().catch(()=>{});
-$('#exportExcel').onclick=async()=>{try{const rows=await readClass();if(rows)await downloadWorkbook(rows);}catch{setDashboardStatus('cloudReadFailed');}};
+$('#exportExcel').onclick=async()=>{try{const rows=await readClass();if(rows)await downloadWorkbook(rows);}catch{setDashboardStatus(cloudRecords===null?'cloudReadFailed':'cloudReadFailedRetained');}};
 function renderTeacherRows(){
  const status=$('#dashboardStatus');if(status.dataset.statusKey)setDashboardStatus(status.dataset.statusKey,status.dataset.statusCount===''?undefined:Number(status.dataset.statusCount));
- const rows=cloudRecords??studentRecords();$('#teacherRows').innerHTML=teacherRowsMarkup(rows,language);
- if(selectedRecord){const latest=rows.find(r=>r.id===selectedRecord.id);if(latest){selectedRecord=clone(latest);renderTeacherDetail();}else clearTeacherDetail();}
- $$('[data-view]').forEach(b=>b.onclick=async()=>{
-  const id=b.dataset.view,g=generation;
-  try{
-   const latest=cloudRecords!==null?await readClass():studentRecords();
-   if(!latest||g!==generation||!teacherProfile)return;
-   const record=latest.find(r=>r.id===id);if(!record){clearTeacherDetail();return;}
-   selectedRecord=clone(record);renderTeacherDetail();
-  }catch{ /* readClass already cleared stale reports and displays the error. */ }
+ const rows=(cloudRecords||[]).filter(isSubmittedRecord);$('#teacherRows').innerHTML=teacherRowsMarkup(rows,language);
+ if(selectedRecord){const latest=rows.find(r=>r.id===selectedRecord.id);if(latest){selectedRecord=submittedRecordView(latest);renderTeacherDetail();}else clearTeacherDetail();}
+ $$('[data-view]').forEach(button=>button.onclick=()=>{
+  if(!teacherProfile||cloudRecords===null)return;
+  const record=cloudRecords.find(r=>r.id===button.dataset.view);selectedRecord=submittedRecordView(record);if(!selectedRecord){clearTeacherDetail();return;}
+  renderTeacherDetail();$('#teacherDetailTitle').focus({preventScroll:true});$('#teacherDetail').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});
  });
  $('#exportExcel').disabled=!CLOUD_ENDPOINT;$('#refreshCloud').disabled=!CLOUD_ENDPOINT;
 }
-$('#teacherPDF').onclick=()=>{if(selectedRecord?.reflectionSubmittedAt)openPrintReport(selectedRecord,language);};
+$('#teacherPDF').onclick=()=>{if(teacherProfile&&selectedRecord?.submittedAt)openSubmittedPrintReport(selectedRecord,language).catch(()=>toast('teacherPrintFailed'));};
 
 window.addEventListener('beforeunload',e=>{if(!state||state.demo)return;save();e.preventDefault();e.returnValue='';});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){const n=performance.now();if(state&&!state.demo&&!state.reflectionSubmittedAt)state.timing[state.phase]+=Math.max(0,n-lastTime)/1000;lastTime=n;save();}else lastTime=performance.now();});

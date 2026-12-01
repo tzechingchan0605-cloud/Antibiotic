@@ -112,14 +112,13 @@ test('isolated Google-origin bridge collects independent desktop/mobile inquirie
     await teacher.locator('#teacherPassword').fill(service.password);
     const beforeRead = service.listCalls.length;
     await teacher.locator('#refreshCloud').click();
-    await expect(teacher.locator('#teacherRows [data-view]')).toHaveCount(3);
+    await expect(teacher.locator('#dashboardStatus')).toHaveText('已讀取雲端已遞交紀錄 · 0');
+    await expect(teacher.locator('#teacherRows [data-view]')).toHaveCount(0); // Autosaved drafts remain in exports, not in the submitted-record viewer.
     expect(service.listCalls.slice(beforeRead)).toHaveLength(2);
     expect(service.listCalls.slice(beforeRead).every(call => call.authenticated)).toBe(true);
     expect(service.listCalls.at(-1).cursor).not.toBe('');
     await expect(teacher.locator('#teacherPassword')).toHaveValue('');
-    await teacher.locator(`[data-view="${firstId}"]`).click();
-    await expect(teacher.locator('#teacherReport')).toContainText(firstAnswer);
-    await expect(teacher.locator('#teacherReport img')).toHaveAttribute('src', firstImage);
+    await expect(teacher.locator('#teacherDetail')).toBeHidden();
 
     await expect(teacher.locator('#exportLocal,#importRecords')).toHaveCount(0);
     const beforeExport = service.listCalls.length;
@@ -146,7 +145,7 @@ test('isolated Google-origin bridge collects independent desktop/mobile inquirie
     const beforeFailedExport = service.listCalls.length;
     await teacher.locator('#exportExcel').click();
     await expect.poll(() => service.listCalls.length).toBe(beforeFailedExport + 2);
-    await expect(teacher.locator('#dashboardStatus')).toHaveText(READ_FAILURE);
+    await expect(teacher.locator('#dashboardStatus')).toContainText('上次成功讀取');
     await expect(teacher.locator('#teacherRows [data-view]')).toHaveCount(0);
     await expect(teacher.locator('#teacherDetail')).toBeHidden();
     expect(downloads).toHaveLength(1); // The earlier successful workbook only; no partial-class download.
@@ -179,7 +178,7 @@ test('refresh updates the open final report and late class replies cannot restor
  const page=await context.newPage();try{
   await page.goto('/');await login(page,{name:'Teacher',className:'Teacher',email:TEACHER});await page.locator('#teacherPassword').fill(service.password);await page.locator('#refreshCloud').click();await expect(page.locator('#teacherRows [data-view]')).toHaveCount(1);await page.locator('#teacherRows [data-view]').click();await expect(page.locator('#teacherReport')).toContainText('OLDER SAVED ANSWER');
   const final={...structuredClone(old),version:4,savedAt:'2026-11-30T01:10:00Z'};final.answers.reflection='FINAL SUBMITTED ANSWER';service.records.set(old.id,final);await page.locator('#refreshCloud').click();await expect(page.locator('#teacherReport')).toContainText('FINAL SUBMITTED ANSWER');
-  const clickLatest={...structuredClone(final),version:5};clickLatest.answers.reflection='FRESH VIEW WITHOUT MANUAL REFRESH';service.records.set(old.id,clickLatest);await page.locator('#teacherRows [data-view]').click();await expect(page.locator('#teacherReport')).toContainText('FRESH VIEW WITHOUT MANUAL REFRESH');
+  const clickLatest={...structuredClone(final),version:5};clickLatest.answers.reflection='FRESH VIEW WITHOUT MANUAL REFRESH';service.records.set(old.id,clickLatest);await page.locator('#teacherRows [data-view]').click();await expect(page.locator('#teacherReport')).toContainText('FINAL SUBMITTED ANSWER');await page.locator('#refreshCloud').click();await expect(page.locator('#teacherReport')).toContainText('FRESH VIEW WITHOUT MANUAL REFRESH');
   let release;service.listGate=new Promise(resolve=>release=resolve);const count=service.listCalls.length;await page.locator('#refreshCloud').click();await expect.poll(()=>service.listCalls.length).toBe(count+1);
   const newer={...structuredClone(final),version:6,savedAt:'2026-11-30T01:15:00Z'};newer.answers.reflection='LATEST CLOUD VERSION';service.records.set(old.id,newer);await page.locator('#refreshCloud').click();await expect(page.locator('#teacherReport')).toContainText('LATEST CLOUD VERSION');release();await expect.poll(()=>service.completedLists).toBe(count+2);await page.waitForTimeout(100);await expect(page.locator('#teacherReport')).toContainText('LATEST CLOUD VERSION');
   await page.locator('#closeTeacher').click();await login(page,{name:'Teacher',className:'Teacher',email:TEACHER});await expect(page.locator('#teacherDetail')).toBeHidden();await expect(page.locator('#teacherReport')).toBeEmpty();

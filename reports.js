@@ -1,3 +1,4 @@
+import {submittedRecordView,submittedRecordVersion} from './submission-view.js';
 import {MC_QUESTIONS,EFFECTIVE_OPTIONS,CONCLUSION_FIELDS,currentAnalysis} from './analysis.js';
 import ExcelJS from 'exceljs';
 import {clearZoneDiameter} from './model.js';
@@ -118,7 +119,7 @@ function reportAnswer(record, field, value, language, withReference = true) {
   const shown = answerDisplay(field, value, language);
   const submitted = !!record.submittedAt;
   const checks = objectiveChecks({ ...record, answers: { ...record.answers, [field]: value } });
-  const reference = submitted && withReference ? referenceFor(field, record, language) : '';
+  const reference = submitted && withReference && (field!=='reflection'||record.reflectionSubmittedAt) ? referenceFor(field, record, language) : '';
   return `<div class="answer"><h3>${esc(definition?tr(language,definition[1],definition[2]):field)}</h3><p class="student-answer">${esc(shown)} ${submitted && withReference ? markHTML(checks[field], language) : ''}</p>${reference ? `<p class="reference"><strong>${tr(language, '參考說明：', 'Reference: ')}</strong>${esc(reference)}</p>` : ''}</div>`;
 }
 
@@ -258,7 +259,7 @@ export function renderReport(record, language = 'zh') {
   const extensionHTML = extension.started ? Object.entries(extensionLabels).map(([field,label])=>`<h3>${label[language === 'en'?1:0]}</h3><p class="student-answer">${esc(typeof extension[field] === 'object' ? JSON.stringify(extension[field]) : extension[field] || notAnswered(language))}</p>`).join('') + `<p class="reference">${t('只比較同一樣本預設低／中／高紙碟含量的模型圈大小；不能轉成患者用藥劑量建議。','This compares model zones for preset low/medium/high disc contents of one sample. It cannot provide patient dosing advice.')}</p>` : `<p>${t('未開始；選做延伸不影響主探究遞交。','Not started. This optional extension does not affect submission of the main inquiry.')}</p>`;
   const totalSeconds = Math.round(Object.values(record.timing || {}).reduce((sum,value)=>sum+(Number(value)||0),0));
   return `<article class="vl4-report" lang="${language === 'en' ? 'en' : 'zh-Hant-HK'}"><header class="report-cover"><div class="report-brand">IBL · VL4 · ${t('生物','Biology')}</div><h1>${t('抗生素研究任務：哪些樣本能抑制細菌生長？','Antibiotic investigation: which samples inhibit bacterial growth?')}</h1><p>${t('個人學習紀錄','Personal learning record')}${record.demo ? ` · ${t('教師示範','Teacher demonstration')}` : ''}</p></header>
-  <div class="report-meta"><span>${t('姓名','Name')}：${esc(record.profile?.name || '—')}</span><span>${t('班別及學號','Class and number')}：${esc(record.profile?.className || record.profile?.classInfo || '—')}</span><span>${t('電郵','Email')}：${esc(record.profile?.email || '—')}</span><span>${t('探究遞交','Inquiry submitted')}：${esc(dateText(record.submittedAt,language))}</span><span>${t('反思提交','Reflection submitted')}：${esc(dateText(record.reflectionSubmittedAt,language))}</span><span>${t('有效操作時間','Active time')}：${Math.floor(totalSeconds/60)} ${t('分','min')} ${totalSeconds%60} ${t('秒','s')}</span></div>
+  <div class="report-meta"><span>${t('姓名','Name')}：${esc(record.profile?.name || '—')}</span><span>${t('班別及學號','Class and number')}：${esc(record.profile?.className || record.profile?.classInfo || '—')}</span><span>${t('電郵','Email')}：${esc(record.profile?.email || '—')}</span>${record.submittedAt?`<span>${t('遞交版本','Submitted version')}：${esc(submittedRecordVersion(record))}</span>`:''}<span>${t('探究遞交','Inquiry submitted')}：${esc(dateText(record.submittedAt,language))}</span><span>${t('反思提交','Reflection submitted')}：${esc(dateText(record.reflectionSubmittedAt,language))}</span><span>${t('有效操作時間','Active time')}：${Math.floor(totalSeconds/60)} ${t('分','min')} ${totalSeconds%60} ${t('秒','s')}</span></div>
   <p class="simulation-note">${t('所有圖像與結果均為虛擬教學模擬，不能用作患者治療或臨床敏感性判定。歷史觀察是葡萄球菌，不是 MRSA；MRSA 首次正式報告於 1961 年。','All images and results are virtual teaching simulations. They cannot determine patient treatment or clinical susceptibility. Fleming’s historical plates contained staphylococci, not MRSA; MRSA was first formally reported in 1961.')}</p>
   ${section(t('01 了解情境：你的初步觀察','01 Context: your initial observations'),fields(['observation']))}
   ${section(t('02 你的原始研究計劃（首次確認快照）','02 Your original research plan (first confirmed snapshot)'),`<p>${t('保存時間','Captured')}：${esc(dateText(original.capturedAt,language))}</p>${originalFields.map(field=>reportAnswer(record,field,first[field],language,false)).join('')}${originalDesignImage}<p>${t('實際課堂安排：3 片分別準備的瓊脂板，每片含 X、Y、Z 及 C（對照）。學生原始建議與課堂安排分開保留；3 次不保證可靠。','Classroom arrangement: three separately prepared plates, each with X, Y, Z and a C (control). The original proposal is retained separately; three tests do not guarantee reliability.')}</p>`)}
@@ -278,6 +279,14 @@ export function reportFilename(record) {
 }
 export async function openPrintReport(record, language = 'zh') {
   if (!record.reflectionSubmittedAt) throw new Error(tr(language,'請先儲存並提交學習反思，才可列印／儲存 PDF。','Save and submit your reflection before printing or saving a PDF.'));
+  return printReportWindow(record,language);
+}
+export async function openSubmittedPrintReport(record, language='zh'){
+  const view=submittedRecordView(record);
+  if(!view)throw Error('SUBMITTED_CLOUD_RECORD_REQUIRED');
+  return printReportWindow(view,language);
+}
+async function printReportWindow(record,language){
   const reportWindow = window.open('', '_blank');
   if (!reportWindow) throw new Error(tr(language,'請允許此網站開啟列印視窗。','Allow this site to open the print window.'));
   reportWindow.document.write(`<!doctype html><html lang="${language === 'en'?'en':'zh-Hant-HK'}"><head><meta charset="UTF-8"><title>${esc(reportFilename(record))}</title><style>${REPORT_CSS}</style></head><body>${renderReport(record,language)}</body></html>`);

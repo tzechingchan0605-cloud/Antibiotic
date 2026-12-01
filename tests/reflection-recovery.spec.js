@@ -5,7 +5,7 @@ function grade(id,total){return {id,rubricVersion:4,state:total===null?'ungraded
 async function install(context,b,{oldBackend=false}={}){
  const template=await readFile(new URL('../google-apps-script/Bridge.html',import.meta.url),'utf8');
  await context.route('**/*',async route=>{
-  const url=new URL(route.request().url());if(url.origin==='http://127.0.0.1:4173')return route.continue();if(url.origin!=='https://script.google.com')return route.abort('blockedbyclient');
+  const url=new URL(route.request().url());if(url.origin==='http://127.0.0.1:4173'){if(/^\/app\.bundle(?:\.[a-f0-9]{12})?\.js$/.test(url.pathname)){const source=await readFile(new URL('../app.bundle.js',import.meta.url),'utf8');expect(source).toContain('var REFLECTION_RECOVERY_ENABLED = false;');return route.fulfill({contentType:'text/javascript',body:source.replace('var REFLECTION_RECOVERY_ENABLED = false;','var REFLECTION_RECOVERY_ENABLED = true;')});}return route.continue();}if(url.origin!=='https://script.google.com')return route.abort('blockedbyclient');
   if(url.pathname==='/vl4-rpc'){
    const {method,args}=route.request().postDataJSON();if(!['saveRecord','listRecords','lookupReflectionRecovery','chooseReflectionRecovery','submitReflectionRecovery','importTeacherAssessments'].includes(method))throw Error('Unexpected mock RPC');
    try{return route.fulfill({json:{ok:true,result:JSON.parse(JSON.stringify(b.context[method](...args)))}});}catch(err){return route.fulfill({json:{ok:false,error:err.message}});}

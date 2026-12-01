@@ -1,3 +1,5 @@
+> **目前暫停學生入口**：依老師最新要求，登入頁「補交反思」按鈕及提示已隱藏，待現有 Apps Script 更新後再按老師要求開啟。`ui-config.js` 的 `REFLECTION_RECOVERY_ENABLED=false` 控制此入口；功能程式及學生資料保留。下列說明供重新開啟時使用。
+
 # 補交反思／Reflection recovery without verification codes
 
 依擁有人最新要求，學生毋須電郵驗證碼或已驗證登入。沿用原個人資料表單；補交只需姓名、班別學號或電郵任一項與原紀錄相符。開始新探究仍須填妥原有必填資料。

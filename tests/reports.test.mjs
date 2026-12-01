@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
-import { buildWorkbook, renderReport, openPrintReport, reportFilename, learningDiagram, workbookFilename } from '../reports.js';
+import { buildWorkbook, renderReport, openPrintReport, openSubmittedPrintReport, reportFilename, learningDiagram, workbookFilename } from '../reports.js';
 import { automaticScores, objectiveChecks, meanCheck, graphCheck, readingCheck, SCORE_COLUMNS, CURRENT_SCORE_COLUMNS } from '../rubric.js';
 
 const PNG='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZlS8AAAAASUVORK5CYII=';
@@ -240,4 +240,12 @@ test('conclusion scores samples and own-reading ranking separately and keeps fee
  const restored=new ExcelJS.Workbook();await restored.xlsx.load(await wb.xlsx.writeBuffer());
  const sheet=restored.getWorksheet('教師評分');assert.equal(sheet.getCell(2,headerIndex(sheet,'結論｜樣本選擇及排序（自動）（0–1）')).value,0.5);
  assert.ok(zip.file('xl/worksheets/sheet3.xml'));
+});
+
+
+test('teacher can save a submitted inquiry PDF without revealing an unsubmitted reflection or changing the student PDF gate',async()=>{
+ const record=fixture();record.reflectionSubmittedAt=null;record.answers.reflection='PRIVATE DRAFT MUST NOT BE IN A SUBMITTED REPORT';const before=JSON.stringify(record);let html='',printed=0;const old=globalThis.window;
+ globalThis.window={open:()=>({document:{write:value=>html=value,close(){},images:[],fonts:{ready:Promise.resolve()}},focus(){},print(){printed++;}})};
+ try{await assert.rejects(openPrintReport(record,'en'),/submit your reflection/);await openSubmittedPrintReport(record,'en');await assert.rejects(openSubmittedPrintReport({...record,submittedAt:null},'en'),/SUBMITTED_CLOUD_RECORD_REQUIRED/);}finally{globalThis.window=old;}
+ assert.equal(printed,1);assert(!html.includes(record.answers.reflection));assert(html.includes('VL4_4A 12_'));assert.equal(JSON.stringify(record),before);
 });

@@ -334,3 +334,24 @@ Validation:
 - GPT-6.1 Sol high reasoning independently reviewed the current data-preservation changes read-only and found no new update/idempotency defect. Additional isolated checks covered switching matched groups and rejected cross-record IDs.
 
 No production records or real email were used. GitHub publication updates the frontend and downloadable collector source, not the already deployed Google project. The owner must publish the revised code to the same existing Apps Script deployment once; no MailApp authorization, password reset, spreadsheet migration or endpoint change is required. Teacher class reads and score imports retain their existing password protection. See [current recovery instructions](reflection-recovery.md).
+
+
+## 2026-12-01 follow-up — submitted cloud reports, teacher PDF copies and temporary recovery pause
+
+Reproduced the reported View failure against the prior code: holding its redundant second class read kept the report hidden after clicking View. The regression now opens the already loaded submitted cloud record without another request and scrolls to the report/PDF controls. The teacher web list never substitutes local records, and excludes unsubmitted inquiries. Failed refreshes retain the last complete successful cloud snapshot with a clear message; Excel export still requires a new complete successful read and preserves all source records, including drafts.
+
+Unsubmitted reflection drafts are removed only from cloned display/PDF copies. Original cloud/local records, raw Excel evidence, scores, IDs, snapshots, images, timing and events are not rewritten. Submitted inquiry PDFs may be saved by the teacher even if reflection is pending; the original student PDF gate remains unchanged. The button opens the browser print window for Save as PDF, retaining the `VL4_class_name` filename and original report format. No sending service is invoked. Both report and PDF show the submitted-version marker and original timestamps.
+
+New inquiry submissions record `inquirySaveVersion`; final reflections retain `finalSaveVersion`. The large student success heading and receipt require an acknowledgment of that inquiry ID and version. Local-only/pending/failed saves never show success and retain retry. New markers do not migrate or rewrite older records; old records use their saved version as fallback. The isolated complete workflow confirms that the teacher's cloud report has the same ID/submitted version and final answer after an offline retry/reload.
+
+The owner also requested temporarily removing the student recovery entry while Apps Script has not been updated. `ui-config.js` defaults `REFLECTION_RECOVERY_ENABLED=false`; button, hint and click handler are disabled in production. Implementation and records remain present. Only isolated recovery tests replace this flag in mocked bundles; no production query/string/storage override exists.
+
+Final verification:
+
+- All 94 Node tests passed, including source-preserving submitted projections, stable receipts, the teacher print exception and the unchanged student PDF gate.
+- All 31 final browser cases passed (4.4 minutes), including full inquiry-to-cloud-to-teacher version checks, immediate View with no second read, refresh failure retention, four real teacher PDFs, bilingual/mobile login recovery hiding, all ten material downloads/previews and actual Excel preservation.
+- Four genuine teacher-report PDFs (pending/final reflection in Chinese/English) were generated and read with pdftotext. They include the correct submitted answers, original ID and versions 12/15; pending private drafts are absent, and final submitted reflection is retained.
+- All ten current material checksums and 24 worksheet PDF pages passed, including fonts/pagination/labels/physical diameters. Science content, questions and R4/29/WS24 grading are unchanged; build fingerprints refreshed. Existing score formulas and teacher score-import behavior remain unchanged.
+- GPT-6.1 Sol high reasoning reviewed the preservation paths read-only and found no blocking mutation or correctness defect. Production student records were not read or written during tests; all collector requests were mocked or blocked.
+
+These changes use the existing save/list collector protocol and require only a website update, no new Apps Script deployment, permission or password change. The separate recovery feature remains hidden until the owner asks to enable it after updating its collector.

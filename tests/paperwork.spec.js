@@ -1,3 +1,5 @@
+import {CLOUD_ENDPOINT} from '../cloud-config.js';
+import {collector,installIsolatedRoutes,ENDPOINT} from './fixtures/cloud-collector.mjs';
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
@@ -14,11 +16,12 @@ async function snapshot(page){return page.evaluate(()=>({storage:Object.fromEntr
 async function teacher(page){await page.locator('#profileName').fill('Teacher');await page.locator('#profileClass').fill('Teacher');await page.locator('#profileEmail').fill('tzechingchan0605@gmail.com');await page.locator('#loginForm button[type=submit]').click();await expect(page.locator('#teacherDialog')).toBeVisible();}
 test.beforeEach(async({context})=>context.route('https://script.google.com/**',route=>route.abort('blockedbyclient')));
 
-test('teacher downloads all ten real PDFs and previews without altering records, drawings, events, timing or actual Excel',async({page})=>{
+test('teacher downloads all ten real PDFs and previews without altering records, drawings, events, timing or actual Excel',async({page,context})=>{
  test.setTimeout(120000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const r=freshRecord({name:'Sample Student',className:'X1',email:'sample@school.edu.hk'});r.createdAt=r.savedAt='2026-10-12T01:00:00Z';r.answers.observation='Original observation';r.answers.reason='Keep original';r.timing={1:23,2:41,3:17,4:9};r.events=[{type:'original_plan_saved',phase:2,at:r.savedAt,details:{plannedReplicates:2}}];r.design={saved:true,image:PNG,description:'Original setup'};r.original={capturedAt:r.savedAt,answers:structuredClone(r.answers),design:structuredClone(r.design),plannedReplicates:2,plannedReplicateReason:'Independent repeats'};
+ r.version=1;r.submittedAt=r.savedAt;
  await page.addInitScript(({r,RECORDS,CURRENT})=>{if(location.origin!=='http://127.0.0.1:4173')return;localStorage.setItem(RECORDS,JSON.stringify([r]));localStorage.setItem(CURRENT,JSON.stringify(r));},{r,RECORDS,CURRENT});
- await page.goto('/');await teacher(page);await page.locator('[data-view]').click();await page.evaluate(()=>{const ctx=document.querySelector('#setupCanvas').getContext('2d');ctx.fillStyle='#15333b';ctx.fillRect(40,30,90,20);});
+ const service=collector(),source=await readFile(new URL('../app.bundle.js',import.meta.url),'utf8');r.version=1;r.submittedAt=r.savedAt;service.records.set(r.id,structuredClone(r));await installIsolatedRoutes(context,service,source.replace(`var CLOUD_ENDPOINT = ${JSON.stringify(CLOUD_ENDPOINT)};`,`var CLOUD_ENDPOINT = ${JSON.stringify(ENDPOINT)};`));await page.goto('/');await teacher(page);await page.locator('#teacherPassword').fill(service.password);await page.locator('#refreshCloud').click();await expect(page.locator('#cloudStatus')).toHaveAttribute('data-state','synced');await page.locator('[data-view]').click();await page.evaluate(()=>{const ctx=document.querySelector('#setupCanvas').getContext('2d');ctx.fillStyle='#15333b';ctx.fillRect(40,30,90,20);});
  const before=await snapshot(page);const firstExcel=await excelContent(page);await expect(page.locator('#exportLocal,#importRecords')).toHaveCount(0);await expect(page.locator('#exportExcel')).toBeVisible();
  await page.locator('#openPaperwork').click();await expect(page.locator('[data-paper-download=studentPDF]')).toBeEnabled();await expect(page.locator('#paperContentVersion')).toContainText('v12');await expect(page.locator('#paperStatus')).toContainText('15–20');
  for(const lang of ['zh','en']){

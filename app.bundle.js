@@ -23701,6 +23701,133 @@ var require_exceljs_min = __commonJS({
   }
 });
 
+// ui-config.js
+var REFLECTION_RECOVERY_ENABLED = false;
+
+// model.js
+var MODULE_ID = "VL_BIO_ANTIBIOTICS";
+var TEACHER_EMAIL = "tzechingchan0605@gmail.com";
+var KEYS = { records: "vl4.antibiotics.records.v1", current: "vl4.antibiotics.current.v1" };
+var SAMPLES = ["X", "Y", "Z", "C"];
+var DISC_MM = 6;
+var ACTUAL_REPLICATES = 3;
+var PLATE_CENTER = 200;
+var DEFAULT_POSITIONS = { X: { x: 130, y: 130 }, Y: { x: 270, y: 130 }, Z: { x: 130, y: 270 }, C: { x: 270, y: 270 } };
+var GRID = [];
+for (let y = 56; y <= 344; y += 12) for (let x = 56; x <= 344; x += 12) if (Math.hypot(x - 200, y - 200) < 146) GRID.push({ x, y });
+var nowISO = () => (/* @__PURE__ */ new Date()).toISOString();
+var clone = (value) => structuredClone(value);
+var isTeacher = (profile) => profile?.email?.toLowerCase().trim() === TEACHER_EMAIL;
+function freshRecord(profile, demo = false) {
+  return {
+    schemaVersion: 1,
+    analysisVersion: 2,
+    rubricVersion: 4,
+    taskVersion: "VL4-reflection-no-citation-6",
+    conclusionVersion: 2,
+    moduleId: MODULE_ID,
+    id: crypto.randomUUID(),
+    version: 0,
+    profile: clone(profile),
+    demo,
+    createdAt: nowISO(),
+    savedAt: nowISO(),
+    phase: 1,
+    unlocked: 1,
+    submittedAt: null,
+    reflectionSubmittedAt: null,
+    answers: { iv: [], dv: [], cv: [], assumptions: [] },
+    original: null,
+    actualReplicates: 3,
+    experiment: { version: 1, incubator: { temperature: null, hours: null }, incubatedAt: null },
+    plates: Array.from({ length: 3 }, (_, i) => ({
+      id: `plate-${i + 1}`,
+      label: `P${i + 1}`,
+      seed: crypto.getRandomValues(new Uint32Array(1))[0],
+      preparation: { version: 1, orientation: "top", crossMarked: false, quadrantLabels: { NW: "", NE: "", SW: "", SE: "" }, dropperLoaded: false, covered: false, inverted: false, ready: false, forcepsState: "dirty", discInForceps: null, sterilizationCycles: 0 },
+      rotation: 0,
+      coverage: [],
+      discPositions: {},
+      inoculated: false,
+      result: null,
+      completed: false,
+      operations: []
+    })),
+    measurements: {},
+    means: {},
+    graph: { values: {}, confirmedAt: null },
+    design: { image: "", description: "", saved: false },
+    extension: { started: false },
+    events: [],
+    timing: { 1: 0, 2: 0, 3: 0, 4: 0 }
+  };
+}
+function toPlatePoint(point, rotation) {
+  const a = -rotation * Math.PI / 180, x = point.x - 200, y = point.y - 200;
+  return { x: 200 + x * Math.cos(a) - y * Math.sin(a), y: 200 + x * Math.sin(a) + y * Math.cos(a) };
+}
+function addCoverage(plate, point, radius = 25) {
+  const covered = new Set(plate.coverage);
+  GRID.forEach((p, i) => {
+    if (Math.hypot(p.x - point.x, p.y - point.y) <= radius) covered.add(i);
+  });
+  plate.coverage = [...covered].sort((a, b) => a - b);
+  return coverageFraction(plate);
+}
+var coverageFraction = (plate) => plate.coverage.length / GRID.length;
+function generateResult(plate) {
+  if (plate.result) return plate.result;
+  let s = plate.seed >>> 0;
+  const next = () => {
+    s = 1664525 * s + 1013904223 >>> 0;
+    return s / 4294967296;
+  };
+  plate.result = { X: Math.round((17.7 + next() * 1.6) * 10) / 10, Y: 0, Z: Math.round((26 + next() * 2) * 10) / 10, C: 0 };
+  plate.completed = true;
+  return plate.result;
+}
+function clearZoneDiameter(plate, sample) {
+  const raw = plate?.result?.[sample];
+  if (raw === void 0 || raw === null || raw === "" || !Number.isFinite(Number(raw))) return null;
+  return Number(raw) <= DISC_MM ? 0 : Number(raw);
+}
+function validDecimal(value, min = 0, max = 40, precision = 1) {
+  if (value === null || value === void 0 || String(value).trim() === "") return false;
+  if (!/^\d+(\.\d+)?$/.test(String(value).trim())) return false;
+  const n = Number(value), factor = 10 ** precision;
+  return Number.isFinite(n) && n >= min && n <= max && Math.abs(n * factor - Math.round(n * factor)) < 1e-7;
+}
+var validReplicates = (value) => /^\d+$/.test(String(value)) && Number.isSafeInteger(Number(value)) && Number(value) > 0;
+function confirmMeasurement(record, plateId, sample, reading) {
+  if (record.submittedAt) throw Error("locked");
+  if (!["yes", "no"].includes(reading.visible) || !validDecimal(reading.value, 0, 40)) throw Error("invalid measurement");
+  const group = record.measurements[plateId] ??= {};
+  const old = group[sample] ?? {};
+  const confirmed = { value: String(reading.value), visible: reading.visible, note: reading.note || "", at: nowISO() };
+  const revisions = clone(old.revisions || []);
+  if (old.first && JSON.stringify([old.last?.value, old.last?.visible, old.last?.note]) !== JSON.stringify([confirmed.value, confirmed.visible, confirmed.note])) revisions.push({ previous: clone(old.last), next: clone(confirmed) });
+  group[sample] = { ...reading, first: old.first || clone(confirmed), last: clone(confirmed), revisions, confirmedAt: confirmed.at };
+}
+var allMeasurements = (record) => record.plates.every((p) => p.completed && SAMPLES.every((s) => record.measurements[p.id]?.[s]?.confirmedAt));
+function captureOriginal(record) {
+  if (!record.original) record.original = { answers: clone(record.answers), plannedReplicates: Number(record.answers.plannedReplicates), plannedReplicateReason: record.answers.plannedReplicateReason, capturedAt: nowISO(), design: clone(record.design) };
+}
+
+// submission-view.js
+function isSubmittedRecord(record) {
+  return Boolean(record?.submittedAt && record.moduleId === MODULE_ID && !record.demo && record.role !== "teacher" && record.profile?.email?.trim().toLowerCase() !== TEACHER_EMAIL);
+}
+function submittedRecordView(record) {
+  if (!isSubmittedRecord(record)) return null;
+  const view = structuredClone(record);
+  if (!view.reflectionSubmittedAt && view.answers) delete view.answers.reflection;
+  return view;
+}
+function submittedRecordVersion(record) {
+  const version = record?.reflectionSubmittedAt ? record.finalSaveVersion : record?.inquirySaveVersion;
+  return Number.isSafeInteger(version) && version > 0 ? version : record?.version ?? 0;
+}
+
 // english-glossary.js
 var entries = [
   ["methicillin-resistant\\s+Staphylococcus\\s+aureus(?:\\s*\\(MRSA\\))?", "\u8010\u7532\u6C27\u897F\u6797\u91D1\u9EC3\u8461\u8404\u7403\u83CC"],
@@ -23814,6 +23941,21 @@ var language = "zh";
 var pair = (zh, en) => [zh, en];
 var text = (value) => Array.isArray(value) ? language === "en" ? glossEnglish(value[1]) : value[0] : String(value ?? "");
 var L = {
+  cloudInquirySubmitted: pair("\u63A2\u7A76\u5DF2\u6210\u529F\u905E\u4EA4\u81F3\u96F2\u7AEF\uFF1B\u8ACB\u5B8C\u6210\u53CD\u601D", "Inquiry submitted to the cloud; complete your reflection"),
+  cloudFinalSubmitted: pair("\u63A2\u7A76\u53CA\u53CD\u601D\u5DF2\u6210\u529F\u905E\u4EA4\u81F3\u96F2\u7AEF", "Inquiry and reflection successfully submitted to the cloud"),
+  cloudSubmissionPending: pair("\u5C1A\u672A\u5B8C\u6210\u96F2\u7AEF\u905E\u4EA4\uFF0C\u7B54\u6848\u5DF2\u4FDD\u5B58\u5728\u672C\u6A5F", "Cloud submission is not yet confirmed; answers are saved on this device"),
+  inquiryCloudSaved: pair("\u96F2\u7AEF\u5DF2\u78BA\u8A8D\u6536\u5230\u9019\u4EFD\u63A2\u7A76\u7B54\u6848\u3002", "The cloud has confirmed receipt of this inquiry."),
+  inquiryCloudPending: pair("\u63A2\u7A76\u7B54\u6848\u5DF2\u4FDD\u5B58\u5728\u672C\u6A5F\uFF0C\u6B63\u5728\u7B49\u5019\u96F2\u7AEF\u78BA\u8A8D\u905E\u4EA4\uFF0C\u8ACB\u4FDD\u6301\u9801\u9762\u958B\u555F\u3002", "The inquiry is saved on this device and is awaiting cloud submission confirmation. Keep this page open."),
+  inquiryCloudFailed: pair("\u63A2\u7A76\u7B54\u6848\u5DF2\u4FDD\u5B58\u5728\u672C\u6A5F\uFF0C\u4F46\u5C1A\u672A\u7372\u96F2\u7AEF\u78BA\u8A8D\u905E\u4EA4\u3002\u8ACB\u91CD\u8A66\u96F2\u7AEF\u4FDD\u5B58\uFF0C\u4E26\u4FDD\u7559\u7DB2\u7AD9\u8CC7\u6599\u3002", "The inquiry is saved on this device but cloud submission is not confirmed. Retry the cloud save and retain site data."),
+  submissionVersion: pair("\u905E\u4EA4\u7248\u672C", "Submitted version"),
+  submittedTime: pair("\u905E\u4EA4\u6642\u9593", "Submission time"),
+  cloudReadFailedRetained: pair("\u672A\u80FD\u91CD\u65B0\u8B80\u53D6\u96F2\u7AEF\uFF1B\u76EE\u524D\u4ECD\u986F\u793A\u4E0A\u6B21\u6210\u529F\u8B80\u53D6\u7684\u5DF2\u905E\u4EA4\u7248\u672C\uFF0C\u53EF\u7E7C\u7E8C\u6AA2\u8996\u53CA\u5132\u5B58 PDF\u3002Excel \u532F\u51FA\u5FC5\u9808\u91CD\u65B0\u8B80\u53D6\u6210\u529F\u3002", "Cloud refresh failed. Previously loaded submitted versions remain available to view and save as PDF. Excel export requires a successful fresh read."),
+  teacherCloudReading: pair("\u6B63\u5728\u8B80\u53D6\u96F2\u7AEF\u5DF2\u905E\u4EA4\u7D00\u9304\uFF1B\u5DF2\u8B80\u53D6\u7684\u5831\u544A\u4ECD\u53EF\u958B\u555F\u3002", "Loading submitted cloud records. Previously loaded reports can still be opened."),
+  teacherSubmittedReport: pair("\u5DF2\u905E\u4EA4\u7684\u5B78\u7FD2\u7D00\u9304", "Submitted learning record"),
+  teacherSavePDF: pair("\u5132\u5B58\u9019\u4EFD\u5DF2\u905E\u4EA4\u7D00\u9304 PDF", "Save this submitted record as PDF"),
+  teacherSavePDFHint: pair("\u6309\u6B64\u958B\u555F\u5217\u5370\u8996\u7A97\uFF0C\u9078\u64C7\u300C\u5132\u5B58\u70BA PDF\u300D\uFF0C\u5373\u53EF\u4FDD\u5B58\u76EE\u524D\u9019\u4EFD\u5DF2\u905E\u4EA4\u7248\u672C\u4E26\u8F49\u4EA4\u5B78\u751F\u3002\u672A\u905E\u4EA4\u7684\u53CD\u601D\u8349\u7A3F\u4E0D\u5305\u62EC\u5728\u5167\u3002", "Open the print window and choose Save as PDF to keep this submitted version for the student. Unsubmitted reflection drafts are excluded."),
+  teacherPrintFailed: pair("\u672A\u80FD\u958B\u555F PDF \u5217\u5370\u8996\u7A97\uFF0C\u8ACB\u5141\u8A31\u6B64\u7DB2\u7AD9\u958B\u555F\u5F48\u51FA\u8996\u7A97\u5F8C\u518D\u8A66\u3002", "The PDF print window could not be opened. Allow pop-ups for this site and try again."),
+  teacherReportFailed: pair("\u9019\u4EFD\u5DF2\u905E\u4EA4\u7D00\u9304\u66AB\u6642\u672A\u80FD\u986F\u793A\u3002\u539F\u96F2\u7AEF\u8CC7\u6599\u4ECD\u4FDD\u7559\uFF0C\u8ACB\u91CD\u65B0\u8B80\u53D6\u5F8C\u518D\u8A66\u3002", "This submitted report could not be displayed. The original cloud record is retained; refresh and try again."),
   recoverySearching: pair("\u6B63\u5728\u641C\u5C0B\u76F8\u7B26\u7684\u905E\u4EA4\u7D00\u9304\u2026\u2026", "Finding matching submissions\u2026"),
   recoveryChoosePerson: pair("\u627E\u5230\u591A\u4F4D\u5B78\u751F\u7684\u76F8\u7B26\u7D00\u9304\uFF0C\u8ACB\u9078\u64C7\u672C\u4EBA\u7684\u59D3\u540D\u53CA\u73ED\u5225\u5B78\u865F\u3002", "Records for more than one student match. Select your own name and class/student number."),
   recoveryMatched: pair("\u5DF2\u627E\u5230\u76F8\u7B26\u7D00\u9304\u3002\u8ACB\u6838\u5C0D\u539F\u6709\u7B54\u6848\uFF0C\u518D\u52FE\u9078\u672C\u4EBA\u78BA\u8A8D\u4EE5\u88DC\u4EA4\u53CD\u601D\u3002", "A matching record was found. Check the original answers, then confirm it is your record to submit a reflection."),
@@ -24235,16 +24377,16 @@ var L = {
   enter: pair("\u9032\u5165\u5BE6\u9A57\u5BA4 \u2192", "Enter laboratory \u2192"),
   loginNote: pair("\u6BCF\u6B21\u91CD\u65B0\u8F09\u5165\u8FD4\u56DE\u7A7A\u767D\u767B\u5165\u3002\u7B54\u6848\u5148\u5B58\u672C\u6A5F\uFF1B\u53EA\u6709\u6536\u5230\u96F2\u7AEF\u4FDD\u5B58\u78BA\u8A8D\u624D\u986F\u793A\u5DF2\u540C\u6B65\u3002\u6307\u5B9A\u6559\u5E2B\u96FB\u90F5\u53EA\u6703\u958B\u555F\u6559\u5E2B\u4ECB\u9762\uFF0C\u5168\u73ED\u8CC7\u6599\u53E6\u9700\u5BC6\u78BC\u3002", "Reloading returns to a blank login. Answers are saved locally first. \u201CSynced\u201D appears only after a save acknowledgement. The teacher email opens the teacher interface; class records require separate authentication."),
   finalCloudSaved: pair("\u6700\u5F8C\u905E\u4EA4\u7684\u7B54\u6848\u5DF2\u7372\u96F2\u7AEF\u78BA\u8A8D\u4FDD\u5B58\u3002", "The cloud has confirmed that your final submitted answers are saved."),
-  finalCloudPending: pair("\u7B54\u6848\u5DF2\u905E\u4EA4\u4E26\u4FDD\u5B58\u5728\u672C\u6A5F\uFF0C\u6700\u5F8C\u7248\u672C\u6B63\u7B49\u5F85\u96F2\u7AEF\u4FDD\u5B58\u3002\u8ACB\u5148\u4FDD\u6301\u6B64\u9801\u9762\u958B\u555F\u3002", "Your submitted answers are saved on this device. The final version is awaiting cloud confirmation. Keep this page open for now."),
-  finalCloudFailed: pair("\u7B54\u6848\u5DF2\u905E\u4EA4\u4E26\u4FDD\u5B58\u5728\u672C\u6A5F\uFF0C\u4F46\u6700\u5F8C\u7248\u672C\u5C1A\u672A\u7372\u96F2\u7AEF\u78BA\u8A8D\u3002\u8ACB\u91CD\u8A66\u540C\u6B65\uFF0C\u4E26\u4FDD\u7559\u6B64\u700F\u89BD\u5668\u7684\u7DB2\u7AD9\u8CC7\u6599\u3002", "Your submitted answers are saved on this device, but the final version is not yet confirmed in the cloud. Retry syncing and retain this browser\u2019s site data."),
+  finalCloudPending: pair("\u7B54\u6848\u5DF2\u4FDD\u5B58\u5728\u672C\u6A5F\uFF0C\u6700\u5F8C\u7248\u672C\u5C1A\u672A\u5B8C\u6210\u96F2\u7AEF\u905E\u4EA4\u3002\u8ACB\u4FDD\u6301\u6B64\u9801\u9762\u958B\u555F\u3002", "Answers are saved on this device. The final version is not yet confirmed as submitted to the cloud. Keep this page open."),
+  finalCloudFailed: pair("\u7B54\u6848\u5DF2\u4FDD\u5B58\u5728\u672C\u6A5F\uFF0C\u4F46\u6700\u5F8C\u7248\u672C\u5C1A\u672A\u7372\u96F2\u7AEF\u78BA\u8A8D\u905E\u4EA4\u3002\u8ACB\u91CD\u8A66\u540C\u6B65\uFF0C\u4E26\u4FDD\u7559\u6B64\u700F\u89BD\u5668\u7684\u7DB2\u7AD9\u8CC7\u6599\u3002", "Answers are saved on this device, but the final version is not yet confirmed as submitted in the cloud. Retry syncing and retain this browser\u2019s site data."),
   finalCloudUnconfigured: pair("\u7B54\u6848\u5DF2\u4FDD\u5B58\u5728\u672C\u6A5F\uFF1B\u96F2\u7AEF\u5C1A\u672A\u8A2D\u5B9A\uFF0C\u672A\u6709\u4E0A\u50B3\u78BA\u8A8D\u3002", "Answers are saved on this device; cloud collection is not configured and no upload is confirmed."),
   retryFinalSync: pair("\u91CD\u8A66\u96F2\u7AEF\u4FDD\u5B58", "Retry cloud save"),
   localBackupLimited: pair("\u5B8C\u6574\u7D00\u9304\u5DF2\u4FDD\u5B58\u5728\u672C\u6A5F\uFF0C\u4F46\u984D\u5916\u5099\u4EFD\u672A\u80FD\u66F4\u65B0\u3002\u8ACB\u5148\u78BA\u8A8D\u96F2\u7AEF\u540C\u6B65\u3002", "The complete record is saved on this device, but an additional local backup could not be updated. Check cloud sync before leaving."),
-  teacherCloudVersion: pair("\u672C\u6B21\u8B80\u53D6\u7684\u96F2\u7AEF\u8CC7\u6599\u7248\u672C\uFF1A", "Cloud record version read:"),
+  teacherCloudVersion: pair("\u5DF2\u8B80\u53D6\u7684\u96F2\u7AEF\u905E\u4EA4\u7248\u672C\uFF1A", "Submitted cloud version read:"),
   teacherLocalVersion: pair("\u672C\u6A5F\u8CC7\u6599\u7248\u672C\uFF1A", "Local record version:"),
   teacherReportRefreshing: pair("\u6B63\u5728\u91CD\u65B0\u8B80\u53D6\u96F2\u7AEF\u8CC7\u6599\uFF0C\u8ACB\u7A0D\u5019\u2026\u2026", "Reloading cloud data; please wait\u2026"),
-  teacherLoadPrompt: pair("\u4E0B\u8868\u76EE\u524D\u53EA\u5217\u51FA\u672C\u6A5F\u7D00\u9304\u3002\u9023\u7DDA\u8B80\u53D6\u5F8C\u624D\u986F\u793A\u5168\u73ED\u96F2\u7AEF\u7D00\u9304\u3002", "Only this device\u2019s records are currently shown. Load cloud records to view the class."),
-  teacherCloudLoaded: pair("\u5DF2\u8B80\u53D6\u5168\u73ED\u96F2\u7AEF\u7D00\u9304", "Class cloud records loaded"),
+  teacherLoadPrompt: pair("\u8ACB\u8F38\u5165\u6559\u5E2B\u5BC6\u78BC\u4E26\u8B80\u53D6\u96F2\u7AEF\u3002\u4E0B\u8868\u53EA\u986F\u793A\u96F2\u7AEF\u5DF2\u905E\u4EA4\u7684\u7D00\u9304\uFF0C\u4E0D\u986F\u793A\u672C\u6A5F\u6216\u672A\u905E\u4EA4\u8349\u7A3F\u3002", "Enter the teacher password and load cloud records. Only cloud submissions are shown; local records and unsubmitted drafts are excluded."),
+  teacherCloudLoaded: pair("\u5DF2\u8B80\u53D6\u96F2\u7AEF\u5DF2\u905E\u4EA4\u7D00\u9304", "Submitted cloud records loaded"),
   student: pair("\u5B78\u751F", "Student"),
   observationAccuracy: pair("\u89C0\u5BDF\u6E96\u78BA\u5EA6", "Observation accuracy"),
   totalTime: pair("\u7E3D\u7528\u6642", "Total time"),
@@ -24257,7 +24399,7 @@ var L = {
   teacherTimeHint: pair("\u5404\u968E\u6BB5\u5DF2\u4FDD\u5B58\u7684\u6709\u6548\u7528\u6642\u3002", "Saved active time across the inquiry phases."),
   account: pair("\u5207\u63DB\u5E33\u6236", "Switch account"),
   teacher: pair("\u6559\u5E2B\u5100\u8868\u677F", "Teacher dashboard"),
-  teacherIntro: pair("\u96F2\u7AEF\u5168\u73ED\u7D00\u9304\u5FC5\u9808\u901A\u904E\u6559\u5E2B\u5BC6\u78BC\u9A57\u8B49\uFF1B\u672C\u6A5F\u7D00\u9304\u53EA\u4EE3\u8868\u672C\u88DD\u7F6E\u3002", "Cloud class records require teacher password authentication. Local records represent this device only."),
+  teacherIntro: pair("\u8F38\u5165\u6559\u5E2B\u5BC6\u78BC\u5F8C\u67E5\u770B\u96F2\u7AEF\u5DF2\u905E\u4EA4\u7248\u672C\u3002\u300C\u6AA2\u8996\u300D\u76F4\u63A5\u958B\u555F\u5DF2\u8B80\u53D6\u7684\u5831\u544A\uFF1B\u6309\u91CD\u65B0\u8B80\u53D6\u624D\u53D6\u5F97\u66F4\u65B0\u3002", "Enter the teacher password to view cloud submissions. View opens the loaded report directly; reload to fetch updates."),
   password: pair("\u6559\u5E2B\u96F2\u7AEF\u5BC6\u78BC\uFF08\u53EA\u5728\u76EE\u524D\u9801\u9762\u4F7F\u7528\uFF09", "Teacher cloud password (current page only)"),
   passwordPH: pair("\u5728\u79C1\u4EBA Script Properties \u8A2D\u5B9A\u7684\u5BC6\u78BC", "Password set in private Script Properties"),
   refresh: pair("\u9A57\u8B49\u4E26\u8B80\u53D6\u5168\u90E8\u96F2\u7AEF\u7D00\u9304", "Authenticate and load all cloud records"),
@@ -24341,127 +24483,6 @@ var analysisChecks = (record) => Object.fromEntries(MC_QUESTIONS.map((question) 
 
 // reports.js
 var import_exceljs = __toESM(require_exceljs_min(), 1);
-
-// model.js
-var MODULE_ID = "VL_BIO_ANTIBIOTICS";
-var TEACHER_EMAIL = "tzechingchan0605@gmail.com";
-var KEYS = { records: "vl4.antibiotics.records.v1", current: "vl4.antibiotics.current.v1" };
-var SAMPLES = ["X", "Y", "Z", "C"];
-var DISC_MM = 6;
-var ACTUAL_REPLICATES = 3;
-var PLATE_CENTER = 200;
-var DEFAULT_POSITIONS = { X: { x: 130, y: 130 }, Y: { x: 270, y: 130 }, Z: { x: 130, y: 270 }, C: { x: 270, y: 270 } };
-var GRID = [];
-for (let y = 56; y <= 344; y += 12) for (let x = 56; x <= 344; x += 12) if (Math.hypot(x - 200, y - 200) < 146) GRID.push({ x, y });
-var nowISO = () => (/* @__PURE__ */ new Date()).toISOString();
-var clone = (value) => structuredClone(value);
-var isTeacher = (profile) => profile?.email?.toLowerCase().trim() === TEACHER_EMAIL;
-function freshRecord(profile, demo = false) {
-  return {
-    schemaVersion: 1,
-    analysisVersion: 2,
-    rubricVersion: 4,
-    taskVersion: "VL4-reflection-no-citation-6",
-    conclusionVersion: 2,
-    moduleId: MODULE_ID,
-    id: crypto.randomUUID(),
-    version: 0,
-    profile: clone(profile),
-    demo,
-    createdAt: nowISO(),
-    savedAt: nowISO(),
-    phase: 1,
-    unlocked: 1,
-    submittedAt: null,
-    reflectionSubmittedAt: null,
-    answers: { iv: [], dv: [], cv: [], assumptions: [] },
-    original: null,
-    actualReplicates: 3,
-    experiment: { version: 1, incubator: { temperature: null, hours: null }, incubatedAt: null },
-    plates: Array.from({ length: 3 }, (_, i) => ({
-      id: `plate-${i + 1}`,
-      label: `P${i + 1}`,
-      seed: crypto.getRandomValues(new Uint32Array(1))[0],
-      preparation: { version: 1, orientation: "top", crossMarked: false, quadrantLabels: { NW: "", NE: "", SW: "", SE: "" }, dropperLoaded: false, covered: false, inverted: false, ready: false, forcepsState: "dirty", discInForceps: null, sterilizationCycles: 0 },
-      rotation: 0,
-      coverage: [],
-      discPositions: {},
-      inoculated: false,
-      result: null,
-      completed: false,
-      operations: []
-    })),
-    measurements: {},
-    means: {},
-    graph: { values: {}, confirmedAt: null },
-    design: { image: "", description: "", saved: false },
-    extension: { started: false },
-    events: [],
-    timing: { 1: 0, 2: 0, 3: 0, 4: 0 }
-  };
-}
-function toPlatePoint(point, rotation) {
-  const a = -rotation * Math.PI / 180, x = point.x - 200, y = point.y - 200;
-  return { x: 200 + x * Math.cos(a) - y * Math.sin(a), y: 200 + x * Math.sin(a) + y * Math.cos(a) };
-}
-function addCoverage(plate, point, radius = 25) {
-  const covered = new Set(plate.coverage);
-  GRID.forEach((p, i) => {
-    if (Math.hypot(p.x - point.x, p.y - point.y) <= radius) covered.add(i);
-  });
-  plate.coverage = [...covered].sort((a, b) => a - b);
-  return coverageFraction(plate);
-}
-var coverageFraction = (plate) => plate.coverage.length / GRID.length;
-function generateResult(plate) {
-  if (plate.result) return plate.result;
-  let s = plate.seed >>> 0;
-  const next = () => {
-    s = 1664525 * s + 1013904223 >>> 0;
-    return s / 4294967296;
-  };
-  plate.result = { X: Math.round((17.7 + next() * 1.6) * 10) / 10, Y: 0, Z: Math.round((26 + next() * 2) * 10) / 10, C: 0 };
-  plate.completed = true;
-  return plate.result;
-}
-function clearZoneDiameter(plate, sample) {
-  const raw = plate?.result?.[sample];
-  if (raw === void 0 || raw === null || raw === "" || !Number.isFinite(Number(raw))) return null;
-  return Number(raw) <= DISC_MM ? 0 : Number(raw);
-}
-function validDecimal(value, min = 0, max = 40, precision = 1) {
-  if (value === null || value === void 0 || String(value).trim() === "") return false;
-  if (!/^\d+(\.\d+)?$/.test(String(value).trim())) return false;
-  const n = Number(value), factor = 10 ** precision;
-  return Number.isFinite(n) && n >= min && n <= max && Math.abs(n * factor - Math.round(n * factor)) < 1e-7;
-}
-var validReplicates = (value) => /^\d+$/.test(String(value)) && Number.isSafeInteger(Number(value)) && Number(value) > 0;
-function confirmMeasurement(record, plateId, sample, reading) {
-  if (record.submittedAt) throw Error("locked");
-  if (!["yes", "no"].includes(reading.visible) || !validDecimal(reading.value, 0, 40)) throw Error("invalid measurement");
-  const group = record.measurements[plateId] ??= {};
-  const old = group[sample] ?? {};
-  const confirmed = { value: String(reading.value), visible: reading.visible, note: reading.note || "", at: nowISO() };
-  const revisions = clone(old.revisions || []);
-  if (old.first && JSON.stringify([old.last?.value, old.last?.visible, old.last?.note]) !== JSON.stringify([confirmed.value, confirmed.visible, confirmed.note])) revisions.push({ previous: clone(old.last), next: clone(confirmed) });
-  group[sample] = { ...reading, first: old.first || clone(confirmed), last: clone(confirmed), revisions, confirmedAt: confirmed.at };
-}
-var allMeasurements = (record) => record.plates.every((p) => p.completed && SAMPLES.every((s) => record.measurements[p.id]?.[s]?.confirmedAt));
-function captureOriginal(record) {
-  if (!record.original) record.original = { answers: clone(record.answers), plannedReplicates: Number(record.answers.plannedReplicates), plannedReplicateReason: record.answers.plannedReplicateReason, capturedAt: nowISO(), design: clone(record.design) };
-}
-function canonicalRecord(value) {
-  if (!value || value.moduleId !== MODULE_ID || value.demo || value.role === "teacher" || isTeacher(value.profile) || typeof value.id !== "string" || !/^[A-Za-z0-9_-]{8,120}$/.test(value.id) || !value.profile || typeof value.profile.name !== "string" || typeof value.profile.email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.profile.email) || !Array.isArray(value.plates) || !value.plates.every((p) => p && typeof p.id === "string") || value.schemaVersion !== void 0 && value.schemaVersion !== 1 || value.version !== void 0 && (!Number.isSafeInteger(value.version) || value.version < 0)) return null;
-  const copy = clone(value);
-  if (typeof copy.profile.className !== "string") {
-    if (typeof copy.profile.classInfo !== "string") return null;
-    copy.profile.className = copy.profile.classInfo;
-  }
-  copy.schemaVersion ??= 1;
-  copy.version ??= 1;
-  copy.demo ??= false;
-  return copy;
-}
 
 // rubric.js
 var TOLERANCES = Object.freeze({ reading: 1, mean: 0.1, graph: 0.5 });
@@ -24777,7 +24798,7 @@ function reportAnswer(record, field2, value, language2, withReference = true) {
   const shown = answerDisplay(field2, value, language2);
   const submitted = !!record.submittedAt;
   const checks = objectiveChecks({ ...record, answers: { ...record.answers, [field2]: value } });
-  const reference = submitted && withReference ? referenceFor(field2, record, language2) : "";
+  const reference = submitted && withReference && (field2 !== "reflection" || record.reflectionSubmittedAt) ? referenceFor(field2, record, language2) : "";
   return `<div class="answer"><h3>${esc(definition ? tr(language2, definition[1], definition[2]) : field2)}</h3><p class="student-answer">${esc(shown)} ${submitted && withReference ? markHTML(checks[field2], language2) : ""}</p>${reference ? `<p class="reference"><strong>${tr(language2, "\u53C3\u8003\u8AAA\u660E\uFF1A", "Reference: ")}</strong>${esc(reference)}</p>` : ""}</div>`;
 }
 function learningDiagram(language2 = "zh") {
@@ -24919,7 +24940,7 @@ function renderReport(record, language2 = "zh") {
   const extensionHTML = extension.started ? Object.entries(extensionLabels).map(([field2, label2]) => `<h3>${label2[language2 === "en" ? 1 : 0]}</h3><p class="student-answer">${esc(typeof extension[field2] === "object" ? JSON.stringify(extension[field2]) : extension[field2] || notAnswered(language2))}</p>`).join("") + `<p class="reference">${t2("\u53EA\u6BD4\u8F03\u540C\u4E00\u6A23\u672C\u9810\u8A2D\u4F4E\uFF0F\u4E2D\uFF0F\u9AD8\u7D19\u789F\u542B\u91CF\u7684\u6A21\u578B\u5708\u5927\u5C0F\uFF1B\u4E0D\u80FD\u8F49\u6210\u60A3\u8005\u7528\u85E5\u5291\u91CF\u5EFA\u8B70\u3002", "This compares model zones for preset low/medium/high disc contents of one sample. It cannot provide patient dosing advice.")}</p>` : `<p>${t2("\u672A\u958B\u59CB\uFF1B\u9078\u505A\u5EF6\u4F38\u4E0D\u5F71\u97FF\u4E3B\u63A2\u7A76\u905E\u4EA4\u3002", "Not started. This optional extension does not affect submission of the main inquiry.")}</p>`;
   const totalSeconds = Math.round(Object.values(record.timing || {}).reduce((sum, value) => sum + (Number(value) || 0), 0));
   return `<article class="vl4-report" lang="${language2 === "en" ? "en" : "zh-Hant-HK"}"><header class="report-cover"><div class="report-brand">IBL \xB7 VL4 \xB7 ${t2("\u751F\u7269", "Biology")}</div><h1>${t2("\u6297\u751F\u7D20\u7814\u7A76\u4EFB\u52D9\uFF1A\u54EA\u4E9B\u6A23\u672C\u80FD\u6291\u5236\u7D30\u83CC\u751F\u9577\uFF1F", "Antibiotic investigation: which samples inhibit bacterial growth?")}</h1><p>${t2("\u500B\u4EBA\u5B78\u7FD2\u7D00\u9304", "Personal learning record")}${record.demo ? ` \xB7 ${t2("\u6559\u5E2B\u793A\u7BC4", "Teacher demonstration")}` : ""}</p></header>
-  <div class="report-meta"><span>${t2("\u59D3\u540D", "Name")}\uFF1A${esc(record.profile?.name || "\u2014")}</span><span>${t2("\u73ED\u5225\u53CA\u5B78\u865F", "Class and number")}\uFF1A${esc(record.profile?.className || record.profile?.classInfo || "\u2014")}</span><span>${t2("\u96FB\u90F5", "Email")}\uFF1A${esc(record.profile?.email || "\u2014")}</span><span>${t2("\u63A2\u7A76\u905E\u4EA4", "Inquiry submitted")}\uFF1A${esc(dateText(record.submittedAt, language2))}</span><span>${t2("\u53CD\u601D\u63D0\u4EA4", "Reflection submitted")}\uFF1A${esc(dateText(record.reflectionSubmittedAt, language2))}</span><span>${t2("\u6709\u6548\u64CD\u4F5C\u6642\u9593", "Active time")}\uFF1A${Math.floor(totalSeconds / 60)} ${t2("\u5206", "min")} ${totalSeconds % 60} ${t2("\u79D2", "s")}</span></div>
+  <div class="report-meta"><span>${t2("\u59D3\u540D", "Name")}\uFF1A${esc(record.profile?.name || "\u2014")}</span><span>${t2("\u73ED\u5225\u53CA\u5B78\u865F", "Class and number")}\uFF1A${esc(record.profile?.className || record.profile?.classInfo || "\u2014")}</span><span>${t2("\u96FB\u90F5", "Email")}\uFF1A${esc(record.profile?.email || "\u2014")}</span>${record.submittedAt ? `<span>${t2("\u905E\u4EA4\u7248\u672C", "Submitted version")}\uFF1A${esc(submittedRecordVersion(record))}</span>` : ""}<span>${t2("\u63A2\u7A76\u905E\u4EA4", "Inquiry submitted")}\uFF1A${esc(dateText(record.submittedAt, language2))}</span><span>${t2("\u53CD\u601D\u63D0\u4EA4", "Reflection submitted")}\uFF1A${esc(dateText(record.reflectionSubmittedAt, language2))}</span><span>${t2("\u6709\u6548\u64CD\u4F5C\u6642\u9593", "Active time")}\uFF1A${Math.floor(totalSeconds / 60)} ${t2("\u5206", "min")} ${totalSeconds % 60} ${t2("\u79D2", "s")}</span></div>
   <p class="simulation-note">${t2("\u6240\u6709\u5716\u50CF\u8207\u7D50\u679C\u5747\u70BA\u865B\u64EC\u6559\u5B78\u6A21\u64EC\uFF0C\u4E0D\u80FD\u7528\u4F5C\u60A3\u8005\u6CBB\u7642\u6216\u81E8\u5E8A\u654F\u611F\u6027\u5224\u5B9A\u3002\u6B77\u53F2\u89C0\u5BDF\u662F\u8461\u8404\u7403\u83CC\uFF0C\u4E0D\u662F MRSA\uFF1BMRSA \u9996\u6B21\u6B63\u5F0F\u5831\u544A\u65BC 1961 \u5E74\u3002", "All images and results are virtual teaching simulations. They cannot determine patient treatment or clinical susceptibility. Fleming\u2019s historical plates contained staphylococci, not MRSA; MRSA was first formally reported in 1961.")}</p>
   ${section(t2("01 \u4E86\u89E3\u60C5\u5883\uFF1A\u4F60\u7684\u521D\u6B65\u89C0\u5BDF", "01 Context: your initial observations"), fields(["observation"]))}
   ${section(t2("02 \u4F60\u7684\u539F\u59CB\u7814\u7A76\u8A08\u5283\uFF08\u9996\u6B21\u78BA\u8A8D\u5FEB\u7167\uFF09", "02 Your original research plan (first confirmed snapshot)"), `<p>${t2("\u4FDD\u5B58\u6642\u9593", "Captured")}\uFF1A${esc(dateText(original.capturedAt, language2))}</p>${originalFields.map((field2) => reportAnswer(record, field2, first[field2], language2, false)).join("")}${originalDesignImage}<p>${t2("\u5BE6\u969B\u8AB2\u5802\u5B89\u6392\uFF1A3 \u7247\u5206\u5225\u6E96\u5099\u7684\u74CA\u8102\u677F\uFF0C\u6BCF\u7247\u542B X\u3001Y\u3001Z \u53CA C\uFF08\u5C0D\u7167\uFF09\u3002\u5B78\u751F\u539F\u59CB\u5EFA\u8B70\u8207\u8AB2\u5802\u5B89\u6392\u5206\u958B\u4FDD\u7559\uFF1B3 \u6B21\u4E0D\u4FDD\u8B49\u53EF\u9760\u3002", "Classroom arrangement: three separately prepared plates, each with X, Y, Z and a C (control). The original proposal is retained separately; three tests do not guarantee reliability.")}</p>`)}
@@ -24938,6 +24959,14 @@ function reportFilename(record) {
 }
 async function openPrintReport(record, language2 = "zh") {
   if (!record.reflectionSubmittedAt) throw new Error(tr(language2, "\u8ACB\u5148\u5132\u5B58\u4E26\u63D0\u4EA4\u5B78\u7FD2\u53CD\u601D\uFF0C\u624D\u53EF\u5217\u5370\uFF0F\u5132\u5B58 PDF\u3002", "Save and submit your reflection before printing or saving a PDF."));
+  return printReportWindow(record, language2);
+}
+async function openSubmittedPrintReport(record, language2 = "zh") {
+  const view = submittedRecordView(record);
+  if (!view) throw Error("SUBMITTED_CLOUD_RECORD_REQUIRED");
+  return printReportWindow(view, language2);
+}
+async function printReportWindow(record, language2) {
   const reportWindow = window.open("", "_blank");
   if (!reportWindow) throw new Error(tr(language2, "\u8ACB\u5141\u8A31\u6B64\u7DB2\u7AD9\u958B\u555F\u5217\u5370\u8996\u7A97\u3002", "Allow this site to open the print window."));
   reportWindow.document.write(`<!doctype html><html lang="${language2 === "en" ? "en" : "zh-Hant-HK"}"><head><meta charset="UTF-8"><title>${esc(reportFilename(record))}</title><style>${REPORT_CSS}</style></head><body>${renderReport(record, language2)}</body></html>`);
@@ -25317,7 +25346,7 @@ async function readTeacherAssessments(bytes, records) {
 }
 
 // paperwork/fingerprint.js
-var PAPER_FINGERPRINT = "9db26d684d157c2f79d6e791e639a52c51fc44455e91c12264dac7c75adf353a";
+var PAPER_FINGERPRINT = "4c1b2504726d849e12dd7c4b5d895f43e9852888be4559f27f412801d236ef05";
 
 // inquiry-content.js
 var VARIABLE_OPTIONS = [["disc", "vDisc"], ["sample", "vSample"], ["medium", "vMedium"], ["zone", "vZone"], ["strain", "vStrain"], ["distribution", "vDistribution"], ["preparation", "vPreparation"]];
@@ -27047,9 +27076,6 @@ function readRecords() {
     return [];
   }
 }
-function studentRecords() {
-  return readRecords().map(canonicalRecord).filter(Boolean);
-}
 function cloudStatus(status) {
   cloudState = status;
   const key = { unconfigured: "cloudUnconfigured", pending: "cloudPending", syncing: "cloudSyncing", synced: "cloudSynced", error: "cloudError" }[status.key] || "cloudError";
@@ -27069,14 +27095,16 @@ function entryProfile() {
 }
 function updateEntryChoices() {
   const profile = entryProfile(), any = Object.values(profile).some(Boolean), valid = $("#loginForm").checkValidity();
-  $("#studentEntryChoices").hidden = !any;
+  $("#studentEntryChoices").hidden = !(valid || REFLECTION_RECOVERY_ENABLED && any && !isTeacher(profile));
   $("#loginForm button[type=submit]").hidden = !valid;
-  $("#openReflectionRecovery").hidden = !any || isTeacher(profile);
+  $("#openReflectionRecovery").hidden = !REFLECTION_RECOVERY_ENABLED || !any || isTeacher(profile);
+  const hint = $("#recoveryEntryHint");
+  if (hint) hint.hidden = !REFLECTION_RECOVERY_ENABLED;
 }
 $("#loginForm").addEventListener("input", updateEntryChoices);
 $("#openReflectionRecovery").onclick = () => {
   const profile = entryProfile();
-  if (!Object.values(profile).some(Boolean) || isTeacher(profile)) return;
+  if (!REFLECTION_RECOVERY_ENABLED || !Object.values(profile).some(Boolean) || isTeacher(profile)) return;
   $("#loginForm").hidden = true;
   reflectionRecovery.open(profile);
 };
@@ -27562,9 +27590,11 @@ $("#cancelSubmit").onclick = () => $("#submitDialog").close();
 $("#confirmSubmit").onclick = () => {
   if (!state || state.submittedAt || !submissionComplete()) return;
   state.submittedAt = nowISO();
+  state.inquirySaveVersion = state.version + 1;
   log("inquiry_submitted");
   if (!save()) {
     state.submittedAt = null;
+    delete state.inquirySaveVersion;
     log("inquiry_submit_failed");
     return;
   }
@@ -27580,16 +27610,30 @@ function lockInquiry() {
   if (state.phase === 3) renderBench();
 }
 function renderFinalCloudStatus() {
-  const notice = $("#finalSyncStatus"), retry = $("#retryFinalSync");
+  const notice = $("#finalSyncStatus"), retry = $("#retryFinalSync"), heading = $("#completionHeading");
   if (!notice || !retry) return;
-  const visible = !!state?.reflectionSubmittedAt && !state.demo;
+  const visible = !!state?.submittedAt && !state.demo;
   notice.hidden = !visible;
   retry.hidden = true;
-  if (!visible) return;
-  const confirmed = cloud.isConfirmed({ id: state.id, version: state.finalSaveVersion ?? state.version });
-  const key = !CLOUD_ENDPOINT ? "finalCloudUnconfigured" : confirmed ? "finalCloudSaved" : cloudState.key === "error" ? "finalCloudFailed" : "finalCloudPending";
-  notice.textContent = t(key);
+  if (!visible) {
+    if (heading) {
+      heading.dataset.i18n = "submitted";
+      heading.textContent = t("submitted");
+    }
+    return;
+  }
+  const final = !!state.reflectionSubmittedAt, version = submittedRecordVersion(state), confirmed = cloud.isConfirmed({ id: state.id, version });
+  const headingKey = confirmed ? final ? "cloudFinalSubmitted" : "cloudInquirySubmitted" : "cloudSubmissionPending";
+  if (heading) {
+    heading.dataset.i18n = headingKey;
+    heading.textContent = t(headingKey);
+    heading.dataset.state = confirmed ? "synced" : "pending";
+  }
+  const key = !CLOUD_ENDPOINT ? "finalCloudUnconfigured" : confirmed ? final ? "finalCloudSaved" : "inquiryCloudSaved" : cloudState.key === "error" ? final ? "finalCloudFailed" : "inquiryCloudFailed" : final ? "finalCloudPending" : "inquiryCloudPending";
+  notice.textContent = t(key) + (confirmed ? ` \xB7 ${t("submissionVersion")} ${version} \xB7 ${t("recordId")} ${state.id}` : "");
   notice.dataset.state = confirmed ? "synced" : cloudState.key === "error" ? "error" : "pending";
+  notice.dataset.submittedVersion = String(version);
+  notice.dataset.recordId = state.id;
   retry.hidden = confirmed || !CLOUD_ENDPOINT;
 }
 function renderLearning() {
@@ -27654,33 +27698,40 @@ function clearTeacherDetail() {
   $("#teacherDetail").hidden = true;
   $("#teacherReport").innerHTML = "";
   $("#teacherRecordVersion").textContent = "";
+  delete $("#teacherRecordVersion").dataset.recordId;
+  delete $("#teacherRecordVersion").dataset.submittedVersion;
 }
 function renderTeacherDetail() {
   if (!selectedRecord) return;
-  $("#teacherReport").innerHTML = renderReport(selectedRecord, language);
+  try {
+    $("#teacherReport").innerHTML = renderReport(selectedRecord, language);
+    $("#teacherPDF").disabled = false;
+  } catch {
+    $("#teacherReport").textContent = t("teacherReportFailed");
+    $("#teacherPDF").disabled = true;
+  }
   $("#teacherDetail").hidden = false;
-  $("#teacherPDF").disabled = !selectedRecord.reflectionSubmittedAt;
-  $("#teacherRecordVersion").textContent = `${t(cloudRecords !== null ? "teacherCloudVersion" : "teacherLocalVersion")} ${selectedRecord.version ?? 0} \xB7 ${t("updated")} ${updatedTime(selectedRecord.savedAt, language)} \xB7 ${t("recordId")} ${selectedRecord.id}`;
+  const version = submittedRecordVersion(selectedRecord);
+  $("#teacherRecordVersion").textContent = `${t("teacherCloudVersion")} ${version} \xB7 ${t("submittedTime")} ${updatedTime(selectedRecord.reflectionSubmittedAt || selectedRecord.submittedAt, language)} \xB7 ${t("recordId")} ${selectedRecord.id}`;
+  $("#teacherRecordVersion").dataset.submittedVersion = String(version);
+  $("#teacherRecordVersion").dataset.recordId = selectedRecord.id;
 }
 async function readClass() {
   const g = generation, request = ++teacherReadRequest;
   const entered = $("#teacherPassword").value;
   $("#teacherPassword").value = "";
   if (entered) teacherPassword = entered;
-  setDashboardStatus("cloudSyncing");
-  if (selectedRecord) $("#teacherRecordVersion").textContent = t("teacherReportRefreshing");
+  setDashboardStatus("teacherCloudReading");
   try {
     const rows = await cloud.list(teacherPassword);
     if (g !== generation || !teacherProfile || request !== teacherReadRequest) return null;
     cloudRecords = rows;
-    setDashboardStatus("teacherCloudLoaded", rows.length);
+    setDashboardStatus("teacherCloudLoaded", rows.filter(isSubmittedRecord).length);
     renderTeacherRows();
     return rows;
   } catch {
     if (g !== generation || !teacherProfile || request !== teacherReadRequest) return null;
-    cloudRecords = null;
-    clearTeacherDetail();
-    setDashboardStatus("cloudReadFailed");
+    setDashboardStatus(cloudRecords === null ? "cloudReadFailed" : "cloudReadFailedRetained");
     renderTeacherRows();
     throw Error("CLASS_READ_FAILED");
   }
@@ -27692,41 +27743,38 @@ $("#exportExcel").onclick = async () => {
     const rows = await readClass();
     if (rows) await downloadWorkbook(rows);
   } catch {
-    setDashboardStatus("cloudReadFailed");
+    setDashboardStatus(cloudRecords === null ? "cloudReadFailed" : "cloudReadFailedRetained");
   }
 };
 function renderTeacherRows() {
   const status = $("#dashboardStatus");
   if (status.dataset.statusKey) setDashboardStatus(status.dataset.statusKey, status.dataset.statusCount === "" ? void 0 : Number(status.dataset.statusCount));
-  const rows = cloudRecords ?? studentRecords();
+  const rows = (cloudRecords || []).filter(isSubmittedRecord);
   $("#teacherRows").innerHTML = teacherRowsMarkup(rows, language);
   if (selectedRecord) {
     const latest = rows.find((r) => r.id === selectedRecord.id);
     if (latest) {
-      selectedRecord = clone(latest);
+      selectedRecord = submittedRecordView(latest);
       renderTeacherDetail();
     } else clearTeacherDetail();
   }
-  $$("[data-view]").forEach((b) => b.onclick = async () => {
-    const id = b.dataset.view, g = generation;
-    try {
-      const latest = cloudRecords !== null ? await readClass() : studentRecords();
-      if (!latest || g !== generation || !teacherProfile) return;
-      const record = latest.find((r) => r.id === id);
-      if (!record) {
-        clearTeacherDetail();
-        return;
-      }
-      selectedRecord = clone(record);
-      renderTeacherDetail();
-    } catch {
+  $$("[data-view]").forEach((button) => button.onclick = () => {
+    if (!teacherProfile || cloudRecords === null) return;
+    const record = cloudRecords.find((r) => r.id === button.dataset.view);
+    selectedRecord = submittedRecordView(record);
+    if (!selectedRecord) {
+      clearTeacherDetail();
+      return;
     }
+    renderTeacherDetail();
+    $("#teacherDetailTitle").focus({ preventScroll: true });
+    $("#teacherDetail").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
   });
   $("#exportExcel").disabled = !CLOUD_ENDPOINT;
   $("#refreshCloud").disabled = !CLOUD_ENDPOINT;
 }
 $("#teacherPDF").onclick = () => {
-  if (selectedRecord?.reflectionSubmittedAt) openPrintReport(selectedRecord, language);
+  if (teacherProfile && selectedRecord?.submittedAt) openSubmittedPrintReport(selectedRecord, language).catch(() => toast("teacherPrintFailed"));
 };
 window.addEventListener("beforeunload", (e) => {
   if (!state || state.demo) return;
