@@ -80,6 +80,7 @@ async function installIsolatedRoutes(context, service, bundle) {
       service.saveAttempts++;
       if (service.saveGate) await service.saveGate;
       if (service.failSaves) { await route.abort('internetdisconnected'); return; }
+      if(service.saveErrorCode){await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:false,code:service.saveErrorCode})});return;}
       const record = data.payload.record;
       if (record.moduleId !== MODULE || record.demo !== false || record.role === 'teacher' ||
           record.profile?.email?.toLowerCase() === TEACHER) {

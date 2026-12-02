@@ -106,3 +106,20 @@ The helper is a separate file, not a collector replacement. It reads private set
 | READ_CHECKS_PASSED_ONLY | 只證明編輯器下的只讀檢查通過。仍需核對實際部署版本／Execute as 身分及原學生裝置的同 ID 保存確認；沒有執行寫入測試。 |
 
 The page checks a pinned SHA-256 of `google-apps-script/VL4_Check.gs` before copying. Rebuild with `node scripts/build-cloud-check.mjs` (also in `npm run build`) after editing that source. It never loads the student bundle, examines browser records or contacts Google. No changes are made to worksheet questions, assessment, Excel formulas or cloud records by viewing/copying this helper.
+
+
+## 只讀通過而保存仍失敗：帶階段代碼的完整更新
+
+擁有人已回報 READ_CHECKS_PASSED_ONLY，並確認 Execute as: Me、Who has access: Anyone；重新發佈舊碼仍回傳 CLOUD_REQUEST_FAILED。這些結果沒有執行寫入，不能證明原範圍可編輯或原實際保存已成功。
+
+使用[完整 Code.gs 更新頁](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-collector-update.html)，按 **Copy updated Code.gs**，在原專案 **Editor → Code.gs → 全選替換 → Save**，再 **Deploy → Manage deployments → Edit → New version → Deploy**。沿用原部署網址、試算表、Script Properties 及教師密碼，保留獨立 VL4Check 檔案。這次只需 Save／Deploy，毋須執行 setupCollector 或任何清理。網站自動更新不能替代這個私人 Google 部署步驟。
+
+- SAVE_READ_INDEX_* / SAVE_READ_EXISTING_*：讀取原索引或原快照的階段。
+- SAVE_CHUNKS_FORMAT_* / SAVE_CHUNKS_WRITE_* / SAVE_CHUNKS_FLUSH_*：新內容分塊的格式、寫入或確認階段。
+- SAVE_INDEX_FORMAT_* / SAVE_INDEX_WRITE_* / SAVE_INDEX_FLUSH_*：原 ID 索引的格式、寫入或確認階段。
+- SAVE_RPC_*：Google 呼叫尚未取得可分類的保存結果；需核對實際執行版本及呼叫層。
+- 後綴 PERMISSION / AUTH_REQUIRED / LIMIT / RANGE / ACCESS / SERVICE / ERROR 是固定分類，不包含原始私人訊息，亦不是自動判定根因的證據。
+
+VERSION_CONFLICT、RECORD_PROTECTED 等既有保護碼照舊保留。失敗仍不回傳保存成功，不移除待傳紀錄、不刪原分塊；原索引可能仍指向舊可讀版本。若最後 flush 已寫入但回覆失敗，原 ID／版本的相同重試仍可取得重複確認。**不要執行 pruneOrphanChunks_**；尚未被索引的新分塊可能包含待核對的最後作答。
+
+The complete update keeps the same module, storage schema, JSON prefix, checksums, original evidence and update order. The mapper is generated from the application’s literal error-code allowlist and fixed stage/reason values; raw messages and arbitrary uppercase private text never become public error codes. Both Google RPC page forms share it. Existing password hashes, including earlier ten-character setup passwords, remain valid without reset. The teacher report, XLSX format, questions and rubric are unchanged. Student reflection recovery remains hidden.

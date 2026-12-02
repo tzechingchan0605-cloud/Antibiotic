@@ -93,6 +93,12 @@ Open [the copy page](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-c
 
 The copy page verifies the diagnostic’s SHA-256 before enabling copying, makes no Google requests, and does not load the student app or read its storage. Its pinned checksum is rebuilt by `node scripts/build-cloud-check.mjs` during `npm run build`. See [diagnostic instructions](docs/cloud-setup.md#read-only-check).
 
+## Saving still fails after the read-only check
+
+If the owner’s check passes and the deployment already runs as Me / Anyone, use [the full Code.gs update page](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-collector-update.html). Copy the verified full collector into the existing Code.gs, Save, and publish a New version of the same deployment. Retain the original spreadsheet, private properties, password and endpoint; no setup rerun or cleanup is needed. Then retry from the original student browser and record the resulting acknowledgment or exact error code.
+
+The update preserves the original write order and acknowledgment rules. Unclassified native errors are converted to fixed codes for entry, index reading, chunk growth/format/write/flush, and index format/write/flush. Known compatibility/protection errors remain unchanged. Both the inline and two-file Google bridges use the same generated mapper, including string-valued RPC errors. No raw Google error, student answer or private setting is returned. This improves failure diagnosis; it does not establish that the production failure has been fixed.
+
 ## Google collection backend
 
 **The frontend uses its own VL4 Apps Script deployment in `cloud-config.js`.** Cloud class reads still require the teacher password and a complete paginated read. Automated tests substitute an isolated collector and never write to the live student endpoint; this is not a claim that live collector permissions or existing student data have been audited.

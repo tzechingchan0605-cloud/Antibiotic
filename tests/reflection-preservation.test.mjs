@@ -103,7 +103,7 @@ test('interrupted supplement writes retain the last readable record and retries 
       flush();
       if (++calls === failAt) throw Error('SIMULATED_STORAGE_FAILURE');
     };
-    assert.throws(() => backend.context.submitReflectionRecovery(matched.token, value.id, value.version, 'safe reflection', true, 'a'.repeat(32)), /SIMULATED_STORAGE_FAILURE/);
+    assert.throws(() => backend.context.submitReflectionRecovery(matched.token, value.id, value.version, 'safe reflection', true, 'a'.repeat(32)), failAt===1?/SAVE_CHUNKS_FLUSH_ERROR/:/SAVE_INDEX_FLUSH_ERROR/);
     backend.context.SpreadsheetApp.flush = flush;
     const readable = stored(backend, value.id);
     assert.deepEqual(readable.original, value.original);

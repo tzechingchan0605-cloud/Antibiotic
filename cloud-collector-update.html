@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VL4 · 更新收集程式 / Update collector</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f7f4;color:#183d40;font-family:Arial,"Noto Sans TC",sans-serif;font-size:16px;line-height:1.75}main{max-width:850px;margin:30px auto;padding:26px;background:#fff;border:1px solid #c4deda;border-radius:16px}h1{font-size:25px;color:#087b78;line-height:1.4}li{margin:12px 0}button,a.button{display:inline-block;min-height:46px;padding:10px 20px;border:1px solid #087b78;border-radius:8px;background:#087b78;color:#fff;font:inherit;cursor:pointer;text-decoration:none}button:disabled{opacity:.6}textarea{width:100%;height:220px;font:13px/1.5 monospace;margin:14px 0;padding:10px;border:1px solid #aacbc5;border-radius:8px}code{font-size:.95em;background:#edf6f3;padding:2px 5px;overflow-wrap:anywhere}.note{padding:14px;background:#edf6f3;border-left:4px solid #087b78}#status{overflow-wrap:anywhere}details{margin-top:18px}a{color:#087b78}@media(max-width:600px){main{margin:10px;padding:18px}h1{font-size:22px}}
+</style>
+</head>
+<body><main id="checkPanel" data-code-sha256="d6a4892d0231c8950da048651c4d73f41587cc75d1424ba2e710f30e2ecede90">
+<h1>VL4：更新收集程式<br>Update the existing collector</h1>
+<p class="note">新版在保存失敗時回傳具體階段代碼，保留原試算表、密碼、紀錄 ID、原答及分塊。這項更新尚未證明正式保存成功。<br>The updated collector reports the failing save stage. Existing data and settings are retained.</p>
+<ol>
+<li>按 <strong>Copy updated Code.gs</strong>。</li>
+<li>返回原 Apps Script 專案，選 <strong>Editor → Code.gs</strong>，在程式區按 <strong>Ctrl+A / Cmd+A</strong>，貼上新版並 <strong>Save</strong>。這是替換 Code.gs 的完整內容；保留原 Script Properties、試算表及獨立的 VL4Check 檔案。<br>Replace the full contents of the existing <strong>Code.gs</strong>, then Save. Keep the existing private settings and spreadsheet.</li>
+<li>按 <strong>Deploy → Manage deployments → Edit（鉛筆）→ Version: New version → Deploy</strong>，沿用同一部署及網址。<br>Update the existing deployment. Keep <strong>Execute as: Me</strong> and <strong>Who has access: Anyone</strong>.</li>
+<li>在原學生測試裝置、同一瀏覽器重新整理 VL4，按<strong>重試同步 / Retry sync</strong>。記下新錯誤代碼或保存成功狀態；不用重新作答。<br>Retry from the original browser. Keep the same inquiry and its answers.</li>
+</ol>
+<p><strong>只需 Save 和 Deploy；毋須執行 setupCollector、改密碼、重建試算表或清理紀錄。</strong><br>No setup rerun, password reset, spreadsheet replacement or record cleanup is needed.</p>
+<button id="copy" type="button" disabled>Copy updated Code.gs</button>
+<p id="status" role="status">Loading updated collector…</p>
+<details><summary>查看／手動複製程式 · View / manually copy code</summary><textarea id="code" readonly aria-label="Updated complete VL4 collector code" spellcheck="false"></textarea></details>
+<p><a href="./">返回 VL4 · Back to VL4</a></p>
+</main>
+<script>
+'use strict';
+const button=document.querySelector('#copy'),status=document.querySelector('#status'),code=document.querySelector('#code');
+fetch('./google-apps-script/VL4-collector-single-file.gs?v=save-stages-1',{cache:'no-store'}).then(async response=>{
+ if(!response.ok)throw Error('DOWNLOAD_FAILED');const bytes=await response.arrayBuffer();
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
+ if(hash!==document.querySelector('#checkPanel').dataset.codeSha256)throw Error('CHECKSUM_FAILED');
+ const source=new TextDecoder().decode(bytes);
+ if(!source.includes('function saveRecord(record)')||!source.includes('SAVE_PIPELINE_STAGES_V1'))throw Error('INVALID_DIAGNOSTIC');
+ code.value=source;button.disabled=false;status.textContent='準備好 · Ready';
+}).catch(()=>{status.textContent='未能載入收集程式，請重新整理再試。Could not load the collector; please reload.';});
+button.addEventListener('click',async()=>{
+ try{await navigator.clipboard.writeText(code.value);status.textContent='已複製。返回 Apps Script，替換 Code.gs 並 Save。Copied. Replace Code.gs in the existing project, then Save.';}
+ catch{document.querySelector('details').open=true;code.focus();code.select();status.textContent='請按 Ctrl+C / Cmd+C 複製已選程式。Press Ctrl+C / Cmd+C to copy the selected code.';}
+});
+</script></body></html>

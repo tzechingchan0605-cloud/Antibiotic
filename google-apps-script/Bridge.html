@@ -7,6 +7,7 @@
   const channel = <?!= JSON.stringify(channel) ?>;
   const handshakeId = <?!= JSON.stringify(requestId) ?>;
   const moduleId = 'VL_BIO_ANTIBIOTICS';
+  const classifyFailure = <?!= saveFailureCode_.toString() ?>;
   const target = window.top;
   const active = new Set();
   function reply(requestId, ok, result, code) {
@@ -25,9 +26,7 @@
     const failed = error => {
       active.delete(message.requestId);
       // Never send stack traces or request payloads (which may contain a password).
-      const raw = String(error && error.message || 'CLOUD_REQUEST_FAILED');
-      const code = raw.match(/\b[A-Z][A-Z0-9_]{4,}\b/);
-      reply(message.requestId, false, null, code ? code[0] : 'CLOUD_REQUEST_FAILED');
+      reply(message.requestId, false, null, classifyFailure(error, 'RPC'));
     };
     const payload = message.payload || {};
     const runner = google.script.run.withSuccessHandler(done).withFailureHandler(failed);

@@ -11,7 +11,7 @@ async function install(context,b,{oldBackend=false}={}){
    try{return route.fulfill({json:{ok:true,result:JSON.parse(JSON.stringify(b.context[method](...args)))}});}catch(err){return route.fulfill({json:{ok:false,error:err.message}});}
   }
   if(!/^\/macros\/s\/.+\/exec$/.test(url.pathname))return route.abort('blockedbyclient');
-  let html=template.replace('<?!= JSON.stringify(parentOrigin) ?>',JSON.stringify(url.searchParams.get('parentOrigin'))).replace('<?!= JSON.stringify(channel) ?>',JSON.stringify(url.searchParams.get('channel'))).replace('<?!= JSON.stringify(requestId) ?>',JSON.stringify(url.searchParams.get('requestId')));
+  let html=template.replace('<?!= saveFailureCode_.toString() ?>',b.context.saveFailureCode_.toString()).replace('<?!= JSON.stringify(parentOrigin) ?>',JSON.stringify(url.searchParams.get('parentOrigin'))).replace('<?!= JSON.stringify(channel) ?>',JSON.stringify(url.searchParams.get('channel'))).replace('<?!= JSON.stringify(requestId) ?>',JSON.stringify(url.searchParams.get('requestId')));
   if(oldBackend)html=html.replace("capabilities:['reflection-profile-v2','grades-v1']",'capabilities:[]');
   const shim=`<script>window.google={script:{run:{withSuccessHandler(ok){return {withFailureHandler(fail){return new Proxy({},{get:(_,method)=>(...args)=>fetch('/vl4-rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method,args})}).then(r=>r.json()).then(r=>r.ok?ok(r.result):fail({message:r.error})).catch(fail)})}}}}}};</script>`;
   await route.fulfill({contentType:'text/html',body:html.replace('<script>',shim+'<script>')});
