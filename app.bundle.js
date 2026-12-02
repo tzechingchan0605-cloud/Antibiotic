@@ -26285,7 +26285,7 @@ function createExperimentBench({ getRecord, getPlateIndex, setPlateIndex, save: 
 }
 
 // cloud-config.js
-var CLOUD_ENDPOINT = "https://script.google.com/macros/s/AKfycbz5owxNaqzKTAnsEimIzDqSKvzpbdNa3cGVaOiFaPEStCJH43qszh9ZhelCwBg2djOE/exec";
+var CLOUD_ENDPOINT = "https://script.google.com/macros/s/AKfycbwbXrqfrrig9meYnCSFmHptAiaSXl2RM-f49dNG-PCC9st8ZvLXOnprwHD1ASOIRj8T/exec";
 var MODULE_ID2 = "VL_BIO_ANTIBIOTICS";
 var CLOUD_QUEUE_KEY = "vl4.antibiotics.cloud.queue.v1";
 var CLOUD_BACKUP_KEY = "vl4.antibiotics.cloud.backups.v1";

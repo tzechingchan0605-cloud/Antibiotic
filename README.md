@@ -1,6 +1,6 @@
 # VL4 · 抗生素研究任務 / Antibiotic investigation
 
-> **2026-12-02 rollback:** restored the pre-1-December release `8a77543` (29 November, 11:48 Hong Kong), with the owner-confirmed reachable collector URL retained. [Exact old Code.gs and replacement steps](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-collector-update.html). Existing installations keep their spreadsheet, properties, password and browser data; do not rerun initialization. The private Google deployment requires its own owner update. [Rollback record](docs/rollback-2026-12-02.md).
+> **2026-12-02 rollback:** restored the pre-1-December release `8a77543` (29 November, 11:48 Hong Kong), including its original collector URL ending `1ASOIRj8T/exec`, after the owner confirmed that URL responds again. This endpoint switch needs only a website refresh, not another Code.gs replacement or deployment. [Exact historical Code.gs](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-collector-update.html) remains available for reference. Existing spreadsheet data, properties, passwords and browser records remain in place; do not rerun initialization. [Rollback record](docs/rollback-2026-12-02.md).
 
 Independent, working bilingual inquiry laboratory based on the supplied VL4 brief and VL2 interface reference. The research proposal informs the scaffolding and assessment; it does not prescribe expected research outcomes. No VL2 source, storage keys, student records or production collection endpoint is changed or reused.
 
@@ -89,15 +89,15 @@ VL仍先探究，提交後揭示學習重點／反思，反思提交才解鎖學
 新探究保留analysisVersion2，使用rubricVersion4及taskVersion VL4-reflection-no-citation-6；最後題刪除引用讀數／數據要求，首範疇改評樣本判斷，其餘選擇、繁殖、遺傳及比例／效果機制不變。反思8分、總29分不變。舊R3／29、R2／23及歷史32分保留當時規準與獨立評分表。R3／R4六人工欄只接受整數，公式拒絕無效貼入；空白待評、0已評零分。紙本有作答機會的24分不能直接與VL29分換算。**舊下載Excel不會自動更新，須重新匯出**，先保存已評版本。
 
 <!-- paper-summary:start -->
-WS4 v12 · 0332415ebb00
+WS4 v12 · 4ff73257468c
 
 | 教材 | 頁數（中／英） | 繁中 | English |
 | --- | ---: | --- | --- |
-| 完整學生 PDF | 4 | [下載](paperwork/generated/VL4_studentPDF_zh_v12_0332415ebb00.pdf) | [Download](paperwork/generated/VL4_studentPDF_en_v12_0332415ebb00.pdf) |
-| 完整學生 Word | 4 | [下載](paperwork/generated/VL4_studentWord_zh_v12_0332415ebb00.docx) | [Download](paperwork/generated/VL4_studentWord_en_v12_0332415ebb00.docx) |
-| 完整連答案 PDF | 4 | [下載](paperwork/generated/VL4_answersPDF_zh_v12_0332415ebb00.pdf) | [Download](paperwork/generated/VL4_answersPDF_en_v12_0332415ebb00.pdf) |
-| 完整連答案 Word | 4 | [下載](paperwork/generated/VL4_answersWord_zh_v12_0332415ebb00.docx) | [Download](paperwork/generated/VL4_answersWord_en_v12_0332415ebb00.docx) |
-| D 教師指引、配對及評分 | 4 | [下載](paperwork/generated/VL4_D_zh_v12_0332415ebb00.pdf) | [Download](paperwork/generated/VL4_D_en_v12_0332415ebb00.pdf) |
+| 完整學生 PDF | 4 | [下載](paperwork/generated/VL4_studentPDF_zh_v12_4ff73257468c.pdf) | [Download](paperwork/generated/VL4_studentPDF_en_v12_4ff73257468c.pdf) |
+| 完整學生 Word | 4 | [下載](paperwork/generated/VL4_studentWord_zh_v12_4ff73257468c.docx) | [Download](paperwork/generated/VL4_studentWord_en_v12_4ff73257468c.docx) |
+| 完整連答案 PDF | 4 | [下載](paperwork/generated/VL4_answersPDF_zh_v12_4ff73257468c.pdf) | [Download](paperwork/generated/VL4_answersPDF_en_v12_4ff73257468c.pdf) |
+| 完整連答案 Word | 4 | [下載](paperwork/generated/VL4_answersWord_zh_v12_4ff73257468c.docx) | [Download](paperwork/generated/VL4_answersWord_en_v12_4ff73257468c.docx) |
+| D 教師指引、配對及評分 | 4 | [下載](paperwork/generated/VL4_D_zh_v12_4ff73257468c.pdf) | [Download](paperwork/generated/VL4_D_en_v12_4ff73257468c.pdf) |
 <!-- paper-summary:end -->
 
 見[生成與部署](paperwork/README.md)、[教學大綱](SYLLABUS.md)、[評分與版本](docs/rubric.md)。教材預覽／下載不改學生答案、圖像、事件、計時、雲端佇列或Excel。不新增Apps Script。

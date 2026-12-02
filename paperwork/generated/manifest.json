@@ -3,12 +3,12 @@
   "module": "VL4",
   "materialVersion": 12,
   "taskVersion": "VL4-WS4-growth-label-hanging-12",
-  "contentVersion": "0332415ebb00",
+  "contentVersion": "4ff73257468c",
   "sourceDigest": "c217b60df27f3b03033a291a0afbb425516994fe200fac62edccbd88a438dbc6",
   "inputs": {
     "package.json": "6b79a6df490dcfff0ebd6b9a7993985ca76e5599729450f5822324fe1d28c4af",
     "package-lock.json": "466c839cb0ca6e92d4c90a0b3384b67adcd54259f0a453a839c0e2a0095bc1cf",
-    "index.html": "4350f2917f1df93c34e128057e04d4acfaaa1cce5cf228e5380f318b74252c7e",
+    "index.html": "4ae94e5174f63c2a599a8ef2aff329873dd682862399edd0e0f6cdb0e9b4736d",
     "app.js": "1f478f8052cb24cc611371edd1f52b161fb59176538118e6d52f310d0b8627d1",
     "i18n.js": "4c257a5c5363b2427bf79790791aac3399c36947e7141604f1e39dce3d9861c9",
     "analysis.js": "a3d3cf4ce8a621ec61e5cd1514dc04faa8315e5ed8b5625fdaeada9df631a708",
@@ -32,43 +32,43 @@
     "zh": {
       "files": {
         "studentPDF": {
-          "path": "paperwork/generated/VL4_studentPDF_zh_v12_0332415ebb00.pdf",
-          "name": "VL4_studentPDF_zh_v12_0332415ebb00.pdf",
+          "path": "paperwork/generated/VL4_studentPDF_zh_v12_4ff73257468c.pdf",
+          "name": "VL4_studentPDF_zh_v12_4ff73257468c.pdf",
           "pages": 4,
           "bytes": 786947,
-          "sha256": "99a79f22df37c736d577ee836e43c284419065d02676e5aa9edba22a7b69c611",
+          "sha256": "0834f251dcca64cd0c10b37220ffdb6f88aab09e320ce70756df08944994b10d",
           "mime": "application/pdf"
         },
         "studentWord": {
-          "path": "paperwork/generated/VL4_studentWord_zh_v12_0332415ebb00.docx",
-          "name": "VL4_studentWord_zh_v12_0332415ebb00.docx",
+          "path": "paperwork/generated/VL4_studentWord_zh_v12_4ff73257468c.docx",
+          "name": "VL4_studentWord_zh_v12_4ff73257468c.docx",
           "pages": 4,
           "bytes": 1445335,
-          "sha256": "bae3b85ffb5ed22928a725f176ee5bbce996e6caf941d620ccb1638fd8e6c1a0",
+          "sha256": "d22f4290a3f2ebcc83fb01b453d358867b0c30c9442446d8201356232199ad32",
           "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         },
         "answersPDF": {
-          "path": "paperwork/generated/VL4_answersPDF_zh_v12_0332415ebb00.pdf",
-          "name": "VL4_answersPDF_zh_v12_0332415ebb00.pdf",
+          "path": "paperwork/generated/VL4_answersPDF_zh_v12_4ff73257468c.pdf",
+          "name": "VL4_answersPDF_zh_v12_4ff73257468c.pdf",
           "pages": 4,
           "bytes": 840092,
-          "sha256": "6395cb4981bd72a2fd77e00c95156af5123272e2974e99904d83334607b0787d",
+          "sha256": "f96f9b14348b9525d4e4fea14ff67994a3e3174c9516ea53560cafda3c62d29d",
           "mime": "application/pdf"
         },
         "answersWord": {
-          "path": "paperwork/generated/VL4_answersWord_zh_v12_0332415ebb00.docx",
-          "name": "VL4_answersWord_zh_v12_0332415ebb00.docx",
+          "path": "paperwork/generated/VL4_answersWord_zh_v12_4ff73257468c.docx",
+          "name": "VL4_answersWord_zh_v12_4ff73257468c.docx",
           "pages": 4,
           "bytes": 1446023,
-          "sha256": "5e75de8882bba3bfe4799ab0c9d571e35c3756bf47f53509564bba84d2e9ea8f",
+          "sha256": "414cfb4ba0e9fa27f2bff352a597a5288b345c9af8cd5a41b39d6e4a333203af",
           "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         },
         "D": {
-          "path": "paperwork/generated/VL4_D_zh_v12_0332415ebb00.pdf",
-          "name": "VL4_D_zh_v12_0332415ebb00.pdf",
+          "path": "paperwork/generated/VL4_D_zh_v12_4ff73257468c.pdf",
+          "name": "VL4_D_zh_v12_4ff73257468c.pdf",
           "pages": 4,
           "bytes": 256879,
-          "sha256": "306b0deb34cb83882ea0cd026659cabc32ffc4a56acf949e66de2125a211870e",
+          "sha256": "2ab73a13476f7786fc16042045552986595bd22375d2ce511ea05bb6039d5621",
           "mime": "application/pdf"
         }
       }
@@ -76,43 +76,43 @@
     "en": {
       "files": {
         "studentPDF": {
-          "path": "paperwork/generated/VL4_studentPDF_en_v12_0332415ebb00.pdf",
-          "name": "VL4_studentPDF_en_v12_0332415ebb00.pdf",
+          "path": "paperwork/generated/VL4_studentPDF_en_v12_4ff73257468c.pdf",
+          "name": "VL4_studentPDF_en_v12_4ff73257468c.pdf",
           "pages": 4,
           "bytes": 694215,
-          "sha256": "6a7d1e0e56e48fe31e9fe32ca657453b3f1470cf32c440a639413e768abb479a",
+          "sha256": "9fccc6c8205f108c2f0c9a948af403a6f69cb1d6dd1b321f8ea12a088739e9a5",
           "mime": "application/pdf"
         },
         "studentWord": {
-          "path": "paperwork/generated/VL4_studentWord_en_v12_0332415ebb00.docx",
-          "name": "VL4_studentWord_en_v12_0332415ebb00.docx",
+          "path": "paperwork/generated/VL4_studentWord_en_v12_4ff73257468c.docx",
+          "name": "VL4_studentWord_en_v12_4ff73257468c.docx",
           "pages": 4,
           "bytes": 1491001,
-          "sha256": "09c971cbd5c83939acf141a27bf2c21a4590185c6f5a7b38e0bd615e8ae2ec8f",
+          "sha256": "7ba6eb4b6cb57cca58b0afdbfa713e88f0042ca207f5c0a249f1a04d88341b00",
           "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         },
         "answersPDF": {
-          "path": "paperwork/generated/VL4_answersPDF_en_v12_0332415ebb00.pdf",
-          "name": "VL4_answersPDF_en_v12_0332415ebb00.pdf",
+          "path": "paperwork/generated/VL4_answersPDF_en_v12_4ff73257468c.pdf",
+          "name": "VL4_answersPDF_en_v12_4ff73257468c.pdf",
           "pages": 4,
           "bytes": 720585,
-          "sha256": "9e14432899c9c24f9498dfee23bf6bb7bdb654ae0fd548a8acb2ad5677b26c65",
+          "sha256": "6f3101173df03483874c13f4a2e24ee31f7163f738ff103e855cf7ad18dac2c6",
           "mime": "application/pdf"
         },
         "answersWord": {
-          "path": "paperwork/generated/VL4_answersWord_en_v12_0332415ebb00.docx",
-          "name": "VL4_answersWord_en_v12_0332415ebb00.docx",
+          "path": "paperwork/generated/VL4_answersWord_en_v12_4ff73257468c.docx",
+          "name": "VL4_answersWord_en_v12_4ff73257468c.docx",
           "pages": 4,
           "bytes": 1491692,
-          "sha256": "9f19952d40d2d0601bbe60b6e43a7eaabfdcda25708b0a30e206255a3bbe0b51",
+          "sha256": "7d42f94fdfacf92e0bef582fdfa2e937a3311d85280543fc35250404449dfb02",
           "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         },
         "D": {
-          "path": "paperwork/generated/VL4_D_en_v12_0332415ebb00.pdf",
-          "name": "VL4_D_en_v12_0332415ebb00.pdf",
+          "path": "paperwork/generated/VL4_D_en_v12_4ff73257468c.pdf",
+          "name": "VL4_D_en_v12_4ff73257468c.pdf",
           "pages": 4,
           "bytes": 79842,
-          "sha256": "96fa0e3304b910739a8887444db240f86533937ea61727d58241ca66398262f0",
+          "sha256": "04f810db28eb3be0c1dbcdf6f5158caa90e2519050b6f0d0e0fe0e7fd76ddb02",
           "mime": "application/pdf"
         }
       }

@@ -1,3 +1,5 @@
+> **Historical endpoint restored:** after the owner confirmed the original VL4 /exec ending 1ASOIRj8T/exec responds, the frontend now uses that exact 29-November endpoint again. Refreshing the website is sufficient for this URL switch. No additional Google code deployment, initialization or property change is needed for the switch. Health response is not a successful write test; confirm an original queued record and teacher reread.
+
 > **Existing installation rollback (2 December 2026):** use the exact pre-1-December Code.gs at [the restore page](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-collector-update.html), Save and publish a New version of the same deployment. Keep the original spreadsheet, private settings and password. Do not run initialization or clear browser/worksheet data. The first-installation instructions below are not rollback steps.
 
 # VL4 專用 Google 雲端設定 / Dedicated VL4 Google cloud setup
