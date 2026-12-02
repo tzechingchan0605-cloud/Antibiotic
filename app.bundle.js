@@ -26656,7 +26656,11 @@ function createCloudBridge(endpoint, options = {}) {
     pending.delete(message.requestId);
     clearTimeout(entry.timer);
     if (message.ok === true) entry.resolve(message.result);
-    else entry.reject(new Error(message.code || "CLOUD_REQUEST_FAILED"));
+    else {
+      const code = message.code || "CLOUD_REQUEST_FAILED";
+      entry.reject(new Error(code));
+      if (["CLOUD_REQUEST_FAILED", "SAVE_RPC_ERROR", "SAVE_RPC_SERVICE", "SAVE_RPC_AUTH_REQUIRED"].includes(code)) resetConnection("CLOUD_BRIDGE_RECONNECTED");
+    }
   }
   function connect() {
     if (connection) return connection;

@@ -95,7 +95,7 @@ The copy page verifies the diagnostic’s SHA-256 before enabling copying, makes
 
 ## Saving still fails after the read-only check
 
-If the owner’s check passes and the deployment already runs as Me / Anyone, use [the full Code.gs update page](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-collector-update.html). Copy the verified full collector into the existing Code.gs, Save, and publish a New version of the same deployment. Retain the original spreadsheet, private properties, password and endpoint; no setup rerun or cleanup is needed. Then retry from the original student browser and record the resulting acknowledgment or exact error code.
+First refresh the original student browser and retry: an unclassified Google RPC failure now discards that loaded Google frame, so retry starts a fresh connection while retaining the original inquiry. If saving still fails after a passed read check and Me / Anyone deployment settings, use [the full Code.gs update page](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-collector-update.html). Copy the verified full collector into the existing Code.gs, Save, and publish a New version of the same deployment. Retain the original spreadsheet, private properties, password and endpoint; no setup rerun or cleanup is needed. Then retry from the original student browser and record the resulting acknowledgment or exact error code.
 
 The update preserves the original write order and acknowledgment rules. Unclassified native errors are converted to fixed codes for entry, index reading, chunk growth/format/write/flush, and index format/write/flush. Known compatibility/protection errors remain unchanged. Both the inline and two-file Google bridges use the same generated mapper, including string-valued RPC errors. No raw Google error, student answer or private setting is returned. This improves failure diagnosis; it does not establish that the production failure has been fixed.
 
@@ -129,15 +129,15 @@ VL仍先探究，提交後揭示學習重點／反思，反思提交才解鎖學
 新探究保留analysisVersion2，使用rubricVersion4及taskVersion VL4-reflection-no-citation-6；最後題刪除引用讀數／數據要求，首範疇改評樣本判斷，其餘選擇、繁殖、遺傳及比例／效果機制不變。反思8分、總29分不變。舊R3／29、R2／23及歷史32分保留當時規準與獨立評分表。R3／R4六人工欄只接受整數，公式拒絕無效貼入；空白待評、0已評零分。紙本有作答機會的24分不能直接與VL29分換算。**舊下載Excel不會自動更新，須重新匯出**，先保存已評版本。
 
 <!-- paper-summary:start -->
-WS4 v12 · 34cdee4a4d52
+WS4 v12 · 1b71a54ce185
 
 | 教材 | 頁數（中／英） | 繁中 | English |
 | --- | ---: | --- | --- |
-| 完整學生 PDF | 4 | [下載](paperwork/generated/VL4_studentPDF_zh_v12_34cdee4a4d52.pdf) | [Download](paperwork/generated/VL4_studentPDF_en_v12_34cdee4a4d52.pdf) |
-| 完整學生 Word | 4 | [下載](paperwork/generated/VL4_studentWord_zh_v12_34cdee4a4d52.docx) | [Download](paperwork/generated/VL4_studentWord_en_v12_34cdee4a4d52.docx) |
-| 完整連答案 PDF | 4 | [下載](paperwork/generated/VL4_answersPDF_zh_v12_34cdee4a4d52.pdf) | [Download](paperwork/generated/VL4_answersPDF_en_v12_34cdee4a4d52.pdf) |
-| 完整連答案 Word | 4 | [下載](paperwork/generated/VL4_answersWord_zh_v12_34cdee4a4d52.docx) | [Download](paperwork/generated/VL4_answersWord_en_v12_34cdee4a4d52.docx) |
-| D 教師指引、配對及評分 | 4 | [下載](paperwork/generated/VL4_D_zh_v12_34cdee4a4d52.pdf) | [Download](paperwork/generated/VL4_D_en_v12_34cdee4a4d52.pdf) |
+| 完整學生 PDF | 4 | [下載](paperwork/generated/VL4_studentPDF_zh_v12_1b71a54ce185.pdf) | [Download](paperwork/generated/VL4_studentPDF_en_v12_1b71a54ce185.pdf) |
+| 完整學生 Word | 4 | [下載](paperwork/generated/VL4_studentWord_zh_v12_1b71a54ce185.docx) | [Download](paperwork/generated/VL4_studentWord_en_v12_1b71a54ce185.docx) |
+| 完整連答案 PDF | 4 | [下載](paperwork/generated/VL4_answersPDF_zh_v12_1b71a54ce185.pdf) | [Download](paperwork/generated/VL4_answersPDF_en_v12_1b71a54ce185.pdf) |
+| 完整連答案 Word | 4 | [下載](paperwork/generated/VL4_answersWord_zh_v12_1b71a54ce185.docx) | [Download](paperwork/generated/VL4_answersWord_en_v12_1b71a54ce185.docx) |
+| D 教師指引、配對及評分 | 4 | [下載](paperwork/generated/VL4_D_zh_v12_1b71a54ce185.pdf) | [Download](paperwork/generated/VL4_D_en_v12_1b71a54ce185.pdf) |
 <!-- paper-summary:end -->
 
 見[生成與部署](paperwork/README.md)、[教學大綱](SYLLABUS.md)、[評分與版本](docs/rubric.md)。教材預覽／下載不改學生答案、圖像、事件、計時、雲端佇列或Excel。不新增Apps Script。

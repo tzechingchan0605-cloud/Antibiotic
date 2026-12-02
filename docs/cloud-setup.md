@@ -112,7 +112,7 @@ The page checks a pinned SHA-256 of `google-apps-script/VL4_Check.gs` before cop
 
 擁有人已回報 READ_CHECKS_PASSED_ONLY，並確認 Execute as: Me、Who has access: Anyone；重新發佈舊碼仍回傳 CLOUD_REQUEST_FAILED。這些結果沒有執行寫入，不能證明原範圍可編輯或原實際保存已成功。
 
-使用[完整 Code.gs 更新頁](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-collector-update.html)，按 **Copy updated Code.gs**，在原專案 **Editor → Code.gs → 全選替換 → Save**，再 **Deploy → Manage deployments → Edit → New version → Deploy**。沿用原部署網址、試算表、Script Properties 及教師密碼，保留獨立 VL4Check 檔案。這次只需 Save／Deploy，毋須執行 setupCollector 或任何清理。網站自動更新不能替代這個私人 Google 部署步驟。
+先在原學生瀏覽器重新整理並重試：網站已修正通用 Google RPC 錯誤後一直重用舊連線的問題，會重建嵌入頁再補傳同一 ID。這不是已確認正式根因的證據；若仍失敗，再使用[完整 Code.gs 更新頁](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-collector-update.html)，按 **Copy updated Code.gs**，在原專案 **Editor → Code.gs → 全選替換 → Save**，再 **Deploy → Manage deployments → Edit → New version → Deploy**。沿用原部署網址、試算表、Script Properties 及教師密碼，保留獨立 VL4Check 檔案。這次只需 Save／Deploy，毋須執行 setupCollector 或任何清理。網站自動更新不能替代這個私人 Google 部署步驟。
 
 - SAVE_READ_INDEX_* / SAVE_READ_EXISTING_*：讀取原索引或原快照的階段。
 - SAVE_CHUNKS_FORMAT_* / SAVE_CHUNKS_WRITE_* / SAVE_CHUNKS_FLUSH_*：新內容分塊的格式、寫入或確認階段。

@@ -32,3 +32,15 @@ test('owner endpoint replacement requeues original confirmed records by the same
  const sync=createCloudSync({endpoint,storage,autoFlush:false,transport:{save:async value=>{sent.push(value);return {ok:true,saved:true,moduleId:MODULE_ID,id:value.id,acceptedVersion:value.version};}}});
  try{assert.equal(sync.isConfirmed(r),false);assert.equal(sync.pendingCount,1);await sync.flush();assert.deepEqual(sent,[r]);assert.equal(sync.isConfirmed(r),true);assert.equal(sync.pendingCount,0);assert.deepEqual(protectedKeys.map(k=>storage.getItem(k)),before);}finally{sync.dispose();}
 });
+
+test('generic Google RPC failure reloads its bootstrap frame; a fresh retry accepts only its own new acknowledgment',async()=>{
+ const listeners=new Map();let frame,count=0,posted;
+ const host={location:{origin:'https://vl4.example.edu'},addEventListener:(n,f)=>listeners.set(n,f),removeEventListener:n=>listeners.delete(n)};
+ const document={body:{appendChild(){}},createElement:()=>{const win={parent:null};win.parent=win;frame={style:{},contentWindow:win,remove(){}};count++;return frame;}};
+ const bridge=createCloudBridge('https://script.google.com/macros/s/isolated/exec',{window:host,document,timeoutMs:1000});
+ function ready(){const params=new URL(frame.src).searchParams,source={parent:frame.contentWindow,postMessage:m=>posted=m};listeners.get('message')({source,origin:'https://script.google.com',data:{type:'VL4_READY',moduleId:MODULE_ID,channel:params.get('channel'),requestId:params.get('requestId')}});return source;}
+ function response(source,ok,result,code){listeners.get('message')({source,origin:'https://script.google.com',data:{type:'VL4_RESPONSE',moduleId:MODULE_ID,channel:posted.channel,requestId:posted.requestId,ok,result,code}});}
+ const r=freshRecord({name:'Isolated fixture',className:'X1',email:'frame@test.example'});r.version=1;
+ const first=assert.rejects(bridge.save(r),/CLOUD_REQUEST_FAILED/),old=ready();await new Promise(resolve=>setTimeout(resolve,0));response(old,false,null,'CLOUD_REQUEST_FAILED');await first;
+ const retry=bridge.save(r),fresh=ready();await new Promise(resolve=>setTimeout(resolve,0));assert.equal(count,2);let accepted=false;retry.then(()=>accepted=true);response(old,true,{ok:true,saved:true,moduleId:MODULE_ID,id:r.id,acceptedVersion:1});await new Promise(resolve=>setTimeout(resolve,0));assert.equal(accepted,false);response(fresh,true,{ok:true,saved:true,moduleId:MODULE_ID,id:r.id,acceptedVersion:1});assert.equal((await retry).id,r.id);bridge.dispose();
+});
