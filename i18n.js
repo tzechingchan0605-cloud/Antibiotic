@@ -4,6 +4,7 @@ export let language='zh';
 export const pair=(zh,en)=>[zh,en];
 export const text=(value)=>Array.isArray(value)?(language==='en'?glossEnglish(value[1]):value[0]):String(value??'');
 export const L={
+ cloudLastFailure:pair('上次同步錯誤（重試尚未獲確認）：','Last sync error (retry not yet acknowledged):'),
  teacherRecordScope:pair('顯示雲端紀錄','Cloud records to display'),
  teacherScopeSubmitted:pair('只顯示已遞交探究','Submitted inquiries only'),
  teacherScopeAll:pair('全部雲端已保存紀錄（包括未遞交）','All cloud-saved records (including unsubmitted inquiries)'),

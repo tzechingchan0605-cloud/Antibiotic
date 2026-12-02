@@ -52,19 +52,20 @@ const colonyMeaning=$('#colonyMeaning')||$('[data-i18n="colonyRemark"]');
 if(colonyMeaning)colonyMeaning.hidden=historyCaptionKey==='historyCaption';
 translate();
 let state=null,plateIndex=0,tool=null,drawTool='pencil',gesture=null,drawing=false,drawn=false,animation=null,saveTimer=null,generation=0;
-let teacherReadRequest=0,localChangesPending=false;
+let teacherReadRequest=0,localChangesPending=false,lastCloudError='';
 let teacherProfile=null,teacherPassword='',cloudRecords=null,selectedRecord=null,showCoverage=true,zoom=false,ruler={x:60,y:350},lastTime=performance.now(),cloudState={key:'unconfigured'};
 const paperwork=createPaperworkPanel({host:$('#teacherDialog'),isAuthorised:()=>isTeacher(teacherProfile)&&$('#teacherDialog').open,getLanguage:()=>language});
 const damaged=new Set();
 function readRecords(){try{const rows=JSON.parse(localStorage.getItem(KEYS.records)||'[]');if(!Array.isArray(rows))throw Error();return rows;}catch{damaged.add(KEYS.records);$('#localStatus').textContent=t('storageError');return [];}}
 function cloudStatus(status){
+ if(status.key==='error')lastCloudError=publicSyncError(status.error);else if(status.key==='synced')lastCloudError='';
  cloudState=status;const key={unconfigured:'cloudUnconfigured',pending:'cloudPending',syncing:'cloudSyncing',synced:'cloudSynced',error:'cloudError'}[status.key]||'cloudError';
  for(const id of ['cloudStatus','loginCloudStatus']){$('#'+id).textContent=t(status.key==='pending'&&!state&&!status.pendingCount?'cloudReadyToSave':key);$('#'+id).dataset.state=status.key;}
  $('#retryCloud').hidden=!CLOUD_ENDPOINT;renderSyncDetails();renderFinalCloudStatus();
 }
 function renderSyncDetails(){
- const failed=cloudState.key==='error',code=publicSyncError(cloudState.error);
- for(const id of ['cloudErrorDetail','loginCloudErrorDetail']){const el=$('#'+id);if(el){el.hidden=!failed;el.textContent=failed?`${t(syncErrorMessageKey(code))} ${t('cloudErrorCode')} ${code}`:'';el.dataset.code=failed?code:'';}}
+ const failed=Boolean(lastCloudError),code=lastCloudError;
+ for(const id of ['cloudErrorDetail','loginCloudErrorDetail']){const el=$('#'+id);if(el){el.hidden=!failed;el.textContent=failed?`${cloudState.key==='error'?'':t('cloudLastFailure')+' '}${t(syncErrorMessageKey(code))} ${t('cloudErrorCode')} ${code}`:'';el.dataset.code=failed?code:'';}}
  for(const id of ['cloudEndpointCheck','loginCloudEndpointCheck']){const el=$('#'+id);if(el){el.hidden=!failed||!CLOUD_ENDPOINT;el.href=CLOUD_ENDPOINT;}}
  if($('#loginRetryCloud'))$('#loginRetryCloud').hidden=!CLOUD_ENDPOINT||!(failed||cloudState.pendingCount);
  const receipt=$('#cloudRecordReceipt');if(!receipt)return;receipt.hidden=!state;

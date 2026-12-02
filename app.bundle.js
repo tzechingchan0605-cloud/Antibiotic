@@ -23962,6 +23962,7 @@ var language = "zh";
 var pair = (zh, en) => [zh, en];
 var text = (value) => Array.isArray(value) ? language === "en" ? glossEnglish(value[1]) : value[0] : String(value ?? "");
 var L = {
+  cloudLastFailure: pair("\u4E0A\u6B21\u540C\u6B65\u932F\u8AA4\uFF08\u91CD\u8A66\u5C1A\u672A\u7372\u78BA\u8A8D\uFF09\uFF1A", "Last sync error (retry not yet acknowledged):"),
   teacherRecordScope: pair("\u986F\u793A\u96F2\u7AEF\u7D00\u9304", "Cloud records to display"),
   teacherScopeSubmitted: pair("\u53EA\u986F\u793A\u5DF2\u905E\u4EA4\u63A2\u7A76", "Submitted inquiries only"),
   teacherScopeAll: pair("\u5168\u90E8\u96F2\u7AEF\u5DF2\u4FDD\u5B58\u7D00\u9304\uFF08\u5305\u62EC\u672A\u905E\u4EA4\uFF09", "All cloud-saved records (including unsubmitted inquiries)"),
@@ -25391,7 +25392,7 @@ async function readTeacherAssessments(bytes, records) {
 }
 
 // paperwork/fingerprint.js
-var PAPER_FINGERPRINT = "29541610f3c377965fef300a08378b9928a1d5649e8ed45022cb4bee1436753d";
+var PAPER_FINGERPRINT = "fc7d44567c35969030a7ea810fb1dbd96d87846f88d227922e514ce5879af647";
 
 // inquiry-content.js
 var VARIABLE_OPTIONS = [["disc", "vDisc"], ["sample", "vSample"], ["medium", "vMedium"], ["zone", "vZone"], ["strain", "vStrain"], ["distribution", "vDistribution"], ["preparation", "vPreparation"]];
@@ -27111,6 +27112,7 @@ var saveTimer = null;
 var generation = 0;
 var teacherReadRequest = 0;
 var localChangesPending = false;
+var lastCloudError = "";
 var teacherProfile = null;
 var teacherPassword = "";
 var cloudRecords = null;
@@ -27134,6 +27136,8 @@ function readRecords() {
   }
 }
 function cloudStatus(status) {
+  if (status.key === "error") lastCloudError = publicSyncError(status.error);
+  else if (status.key === "synced") lastCloudError = "";
   cloudState = status;
   const key = { unconfigured: "cloudUnconfigured", pending: "cloudPending", syncing: "cloudSyncing", synced: "cloudSynced", error: "cloudError" }[status.key] || "cloudError";
   for (const id of ["cloudStatus", "loginCloudStatus"]) {
@@ -27145,12 +27149,12 @@ function cloudStatus(status) {
   renderFinalCloudStatus();
 }
 function renderSyncDetails() {
-  const failed = cloudState.key === "error", code = publicSyncError(cloudState.error);
+  const failed = Boolean(lastCloudError), code = lastCloudError;
   for (const id of ["cloudErrorDetail", "loginCloudErrorDetail"]) {
     const el = $("#" + id);
     if (el) {
       el.hidden = !failed;
-      el.textContent = failed ? `${t(syncErrorMessageKey(code))} ${t("cloudErrorCode")} ${code}` : "";
+      el.textContent = failed ? `${cloudState.key === "error" ? "" : t("cloudLastFailure") + " "}${t(syncErrorMessageKey(code))} ${t("cloudErrorCode")} ${code}` : "";
       el.dataset.code = failed ? code : "";
     }
   }
