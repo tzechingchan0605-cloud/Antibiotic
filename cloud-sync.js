@@ -3,7 +3,7 @@ import { createCloudBridge } from './cloud-bridge.js';
 import {KEYS} from './model.js';
 
 const CONNECTION_FAILURES = new Set(['CLOUD_BRIDGE_TIMEOUT', 'CLOUD_REQUEST_TIMEOUT',
-  'CLOUD_SEND_FAILED', 'CLOUD_BRIDGE_RECONNECTED', 'CLOUD_BRIDGE_LOAD_FAILED']);
+  'CLOUD_SEND_FAILED', 'RPC_RESPONSE_INVALID', 'CLOUD_BRIDGE_RECONNECTED', 'CLOUD_BRIDGE_LOAD_FAILED']);
 
 export function isStudentRecord(record) {
   return Boolean(record && record.schemaVersion === 1 && record.moduleId === MODULE_ID &&

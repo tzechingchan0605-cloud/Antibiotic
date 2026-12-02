@@ -6,9 +6,20 @@
 
 # VL4 專用 Google 雲端設定 / Dedicated VL4 Google cloud setup
 
-**目前狀態 / Current status:** `cloud-config.js` 已設定教師提供的 VL4 `/exec` 網址。收集端初始化仍需擁有者完成；正式 Google 儲存及跨裝置讀取尚未驗證。完整答案及圖片會保存本機，未收到後端保存確認的資料會保留在待傳佇列。自動測試攔截 Google 請求，不會傳送測試學生資料至正式收集端。
+**目前狀態 / Current status:** `cloud-config.js` 的 VL4 `/exec` 已與擁有人最新部署網址核對相同。擁有人已完成編輯器只讀檢查（通過）、Execute as: Me、Who has access: Anyone 及重新發佈，但保存仍失敗。現有專案不需重新初始化。正式 Google 儲存及跨裝置讀取尚未驗證。完整答案及圖片會保存本機，未收到後端保存確認的資料會保留在待傳佇列。自動測試攔截 Google 請求，不會傳送測試學生資料至正式收集端。
 
-The owner-provided VL4 endpoint is configured. Backend initialization remains owner-managed, and live Google storage and cross-device reading remain unverified. Complete answers and images stay backed up locally; unacknowledged records remain queued. Browser tests intercept Google requests and never submit synthetic student records to production.
+The configured endpoint matches the owner's deployed URL. Editor read checks and owner/Anyone deployment settings passed, but saves still fail; do not reinitialize the existing installation. Live Google storage and cross-device reading remain unverified. Complete answers and images stay backed up locally; unacknowledged records remain queued. Browser tests intercept Google requests and never submit synthetic student records to production.
+
+## 現有安裝：VL1 式 JSON 呼叫更新
+
+本版標記為 **`VL4_RPC_JSON_20261202_1`**。參照擁有人提供的 VL1 `collectorBridge`，改用單一 JSON 字串入口／回覆，避免把業務錯誤只交給 Google 失敗回呼。保留原 VL4 的工作表、驗證、研究 ID、題目及評分；不搬入 VL1 的資料結構。既有直接 `saveRecord`／`listRecords` 入口仍供快取頁面使用。
+
+1. 開啟[完整 Code.gs 更新頁](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-collector-update.html)，按 **Copy updated Code.gs**，在原專案 **Editor → Code.gs → 全選替換 → Save**。
+2. **Deploy → Manage deployments → Edit → New version → Deploy**，沿用目前 `/exec`、原試算表、私人屬性及密碼。毋須 Run、setupCollector、密碼重設或資料清理。
+3. 開啟[線上版本核對](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-live-check.html)。`reportedRevision` 須等於上述標記；`rpc: PASS` 表示實際 Google JSON 入口已回覆。`storage` 只核對範圍可編輯狀態及配置容量分級，不讀學生答案、不寫入、不更改佇列。`NOT_SUPPORTED`／`unreported` 表示無法確認這個新版入口。
+4. 在原學生裝置、同一瀏覽器重新整理後按 **重試同步 / Retry sync**；再由教師重新讀取同一 ID／最新版本。健康檢查通過不等於保存已成功。
+
+同版本補傳若只是 JSON 物件欄位次序不同，可確認為同一內容；任何答案、陣列次序、型別或其他欄位的差異仍屬衝突。此比較不改寫原 JSON／SHA256；更新後舊分塊及未索引候選仍保留。恢復核對期間不要執行 `pruneOrphanChunks_`。Google 私人部署必須由擁有人完成；GitHub 發佈只更新網站及可複製來源。
 
 ## 繁體中文設定步驟
 
@@ -108,11 +119,11 @@ The helper is a separate file, not a collector replacement. It reads private set
 The page checks a pinned SHA-256 of `google-apps-script/VL4_Check.gs` before copying. Rebuild with `node scripts/build-cloud-check.mjs` (also in `npm run build`) after editing that source. It never loads the student bundle, examines browser records or contacts Google. No changes are made to worksheet questions, assessment, Excel formulas or cloud records by viewing/copying this helper.
 
 
-## 只讀通過而保存仍失敗：帶階段代碼的完整更新
+## 只讀通過而保存仍失敗：固定階段代碼
 
 擁有人已回報 READ_CHECKS_PASSED_ONLY，並確認 Execute as: Me、Who has access: Anyone；重新發佈舊碼仍回傳 CLOUD_REQUEST_FAILED。這些結果沒有執行寫入，不能證明原範圍可編輯或原實際保存已成功。
 
-先在原學生瀏覽器重新整理並重試：網站已修正通用 Google RPC 錯誤後一直重用舊連線的問題，會重建嵌入頁再補傳同一 ID。這不是已確認正式根因的證據；若仍失敗，再使用[完整 Code.gs 更新頁](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-collector-update.html)，按 **Copy updated Code.gs**，在原專案 **Editor → Code.gs → 全選替換 → Save**，再 **Deploy → Manage deployments → Edit → New version → Deploy**。沿用原部署網址、試算表、Script Properties 及教師密碼，保留獨立 VL4Check 檔案。這次只需 Save／Deploy，毋須執行 setupCollector 或任何清理。網站自動更新不能替代這個私人 Google 部署步驟。
+網站已修正通用 Google RPC 錯誤後一直重用舊連線的問題，但擁有人仍回報失敗；這不是已確認正式根因的證據。請使用上方本次 JSON 更新及線上版本核對流程，避免只依編輯器 Save／Deploy 推斷實際載入版本。獨立 VL4Check 檔案仍可保留。
 
 - SAVE_READ_INDEX_* / SAVE_READ_EXISTING_*：讀取原索引或原快照的階段。
 - SAVE_CHUNKS_FORMAT_* / SAVE_CHUNKS_WRITE_* / SAVE_CHUNKS_FLUSH_*：新內容分塊的格式、寫入或確認階段。

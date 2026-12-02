@@ -1,3 +1,4 @@
+import {COLLECTOR_REVISION} from '../collector-version.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -14,9 +15,9 @@ function bridge(backend,inline){
  if(inline){
   backend.context.HtmlService={XFrameOptionsMode:{ALLOWALL:1},createHtmlOutput:html=>({html,setTitle(){return this;},setXFrameOptionsMode(){return this;}})};
   html=backend.context.doGet({parameter:{parentOrigin:origin,channel,requestId:handshake}}).html;
- }else html=template.replace('<?!= saveFailureCode_.toString() ?>',backend.context.saveFailureCode_.toString()).replace('<?!= JSON.stringify(parentOrigin) ?>',JSON.stringify(origin)).replace('<?!= JSON.stringify(channel) ?>',JSON.stringify(channel)).replace('<?!= JSON.stringify(requestId) ?>',JSON.stringify(handshake));
+ }else html=template.replace('<?!= JSON.stringify(VL4_COLLECTOR_REVISION) ?>',JSON.stringify(COLLECTOR_REVISION)).replace('<?!= saveFailureCode_.toString() ?>',backend.context.saveFailureCode_.toString()).replace('<?!= JSON.stringify(parentOrigin) ?>',JSON.stringify(origin)).replace('<?!= JSON.stringify(channel) ?>',JSON.stringify(channel)).replace('<?!= JSON.stringify(requestId) ?>',JSON.stringify(handshake));
  const messages=[],handlers=new Map(),target={postMessage:(data,to)=>{assert.equal(to,origin);messages.push(JSON.parse(JSON.stringify(data)));}};
- const context=vm.createContext({window:{top:target,addEventListener:(key,fn)=>handlers.set(key,fn)},google:{script:{run:{withSuccessHandler(done){return {withFailureHandler(failed){return {saveRecord(record){try{done(backend.context.saveRecord(record));}catch(error){failed(error);}}};}};}}}}});
+ const context=vm.createContext({window:{top:target,addEventListener:(key,fn)=>handlers.set(key,fn)},google:{script:{run:{withSuccessHandler(done){return {withFailureHandler(failed){return {collectorBridge(raw){try{done(backend.context.collectorBridge(raw));}catch(error){failed(error);}}};}};}}}}});
  vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],context);
  assert.equal(messages[0].type,'VL4_READY');
  let request=0;

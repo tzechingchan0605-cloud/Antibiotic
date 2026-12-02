@@ -18,7 +18,7 @@ function collector() {
     failLaterPage: false, saveGate: null, blockedExternal: [] };
 }
 
-function bridgeHTML(url, expired = false) {
+function bridgeHTML(url, expired = false, capabilities = [], revision = '') {
   const parentOrigin = url.searchParams.get('parentOrigin');
   const channel = url.searchParams.get('channel');
   const handshake = url.searchParams.get('requestId');
@@ -33,7 +33,7 @@ function bridgeHTML(url, expired = false) {
         const data=event.data;
         if(event.origin!==parentOrigin || event.source!==target || !data ||
           data.type!=='VL4_REQUEST' || data.channel!==channel || data.moduleId!==moduleId ||
-          !/^[a-f0-9]{48}$/.test(data.requestId||'') || !['save','list'].includes(data.action))return;
+          !/^[a-f0-9]{48}$/.test(data.requestId||'') || !['save','list','health','storageHealth'].includes(data.action))return;
         let response;
         if(${JSON.stringify(expired)}){target.postMessage({type:'VL4_RESPONSE',moduleId,channel,requestId:data.requestId,ok:false,code:'CLOUD_REQUEST_FAILED'},parentOrigin);return;}
         try{
@@ -44,7 +44,7 @@ function bridgeHTML(url, expired = false) {
         }catch{response={ok:false,code:'ISOLATED_NETWORK_FAILURE'};}
         target.postMessage({type:'VL4_RESPONSE',moduleId,channel,requestId:data.requestId,...response},parentOrigin);
       });
-      target.postMessage({type:'VL4_READY',moduleId,channel,requestId:${JSON.stringify(handshake)}},parentOrigin);
+      target.postMessage({type:'VL4_READY',moduleId,channel,requestId:${JSON.stringify(handshake)},capabilities:${JSON.stringify(capabilities)},collectorRevision:${JSON.stringify(revision)}},parentOrigin);
     </script>`;
 }
 
@@ -63,7 +63,7 @@ async function installIsolatedRoutes(context, service, bundle) {
       return;
     }
     if (url.pathname === new URL(ENDPOINT).pathname) {
-      await route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: service.bridgeUnavailable ? '<!doctype html><meta charset="utf-8"><h1>Google 雲端硬碟</h1><p>抱歉，現時無法開啟該檔案。</p>' : bridgeHTML(url, service.expiredBridge) });
+      await route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: service.bridgeUnavailable ? '<!doctype html><meta charset="utf-8"><h1>Google 雲端硬碟</h1><p>抱歉，現時無法開啟該檔案。</p>' : bridgeHTML(url, service.expiredBridge, service.bridgeCapabilities||[], service.collectorRevision||'') });
       return;
     }
     if (url.pathname !== '/vl4-isolated-api' || request.method() !== 'POST') {
@@ -77,7 +77,9 @@ async function installIsolatedRoutes(context, service, bundle) {
       throw Error('INVALID_TEST_API_ENVELOPE');
     }
     let response;
-    if (data.action === 'save') {
+    if(data.action==='health'){service.healthCalls=(service.healthCalls||0)+1;response={ok:true,result:{ok:true,moduleId:MODULE,revision:service.collectorRevision,protocol:'json-rpc-v1',writeTest:'NOT_RUN'}};}
+    else if(data.action==='storageHealth'){service.storageHealthCalls=(service.storageHealthCalls||0)+1;response={ok:true,result:service.storageStatus||{ok:true,indexAppendEditable:true,indexExistingEditable:null,payloadAppendEditable:true,capacityBand:'BELOW_10M_CELLS',writeTest:'NOT_RUN',answerCellsRead:false}};}
+    else if (data.action === 'save') {
       service.saveAttempts++;
       if (service.saveGate) await service.saveGate;
       if (service.failSaves) { await route.abort('internetdisconnected'); return; }

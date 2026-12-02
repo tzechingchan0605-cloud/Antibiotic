@@ -6,13 +6,17 @@ export function backendMock(backendSource = source) {
   class Sheet {
     rows = [];
     maxRows = 1000;
+    maxColumns = 26;
+    writable = true;
+    getMaxColumns(){return this.maxColumns;}
+    getParent(){return {getSheets:()=>[...sheets.values()]};}
     getLastRow() { return this.rows.length; }
     getMaxRows() { return this.maxRows; }
     insertRowsAfter(_, amount) { this.maxRows += amount; }
     setFrozenRows() {}
     deleteRow(index) { this.rows.splice(index - 1, 1); }
     getRange(row, column, height, width) {
-      return { setNumberFormat() { return this; },
+      return { canEdit:()=>this.writable, setNumberFormat() { return this; },
         getValues: () => Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => this.rows[row - 1 + y]?.[column - 1 + x] ?? '')),
         setValues: values => values.forEach((items, y) => {
           this.rows[row - 1 + y] ||= [];

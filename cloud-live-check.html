@@ -1,0 +1,10 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VL4 · 線上收集版本核對</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f2f7f4;color:#183d40;font:16px/1.75 Arial,"Noto Sans TC",sans-serif}main{max-width:850px;margin:24px auto;padding:24px;background:white;border:1px solid #c4deda;border-radius:16px}h1{color:#087b78;font-size:25px;line-height:1.4}button,a.button{display:inline-block;min-height:46px;padding:10px 18px;background:#087b78;color:white;border:1px solid #087b78;border-radius:8px;font:inherit;cursor:pointer;text-decoration:none;margin:5px 6px 5px 0}button:disabled{opacity:.55}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#edf6f3;border:1px solid #bddbd5;border-radius:8px;padding:14px;font:14px/1.7 monospace}code{overflow-wrap:anywhere}.note{padding:12px;background:#edf6f3;border-left:4px solid #087b78}a{color:#087b78}@media(max-width:600px){main{margin:10px;padding:17px}h1{font-size:22px}}
+</style><script type="module" src="./cloud-live-check.bundle.c1ddcbac12f5.js"></script></head><body><main>
+<h1>VL4：核對 Google 線上版本<br>Check the live collector</h1>
+<p class="note">此頁只核對線上版本、工作表容量及可編輯狀態；不讀學生答案、不測試寫入，不會建立探究或改待傳紀錄。<br>This checks the live revision, allocated grid size and edit permissions. It does not read student answers, write an inquiry or modify queued records.</p>
+<p>預期版本 / Expected revision：<code id="expected"></code></p><p id="status" role="status">Loading…</p><pre id="report" aria-label="Safe collector version report"></pre>
+<button id="copy" disabled>Copy result</button><button id="check">Check again</button><p id="copyStatus" role="status"></p>
+<p>請把 <strong>VL4_LIVE_RESULT</strong> 結果貼回；內容沒有密碼、試算表 ID 或學生答案。<br>Copy the result back to this chat. It contains no password, spreadsheet ID or student answers.</p>
+<p><a href="./cloud-collector-update.html">完整 Code.gs 更新頁 / Complete collector update</a> · <a href="./">返回 VL4 / Back to VL4</a></p>
+</main></body></html>

@@ -56,9 +56,11 @@ node scripts/recover-cloud-records.mjs ORIGINAL_COLLECTOR.xlsx
 
 ## 保存仍回報 CLOUD_REQUEST_FAILED 時
 
-這個通用代碼表示未取得成功保存確認，不能單靠它區分試算表存取、Google 授權或其他後端例外。兩檔 Bridge 與單檔 doGet 實際產生的 JavaScript 已以隔離 RPC 測試核對：應用程式自己的錯誤（例如 BACKEND_NOT_INITIALIZED、VERSION_CONFLICT）會如實傳回；沒有機器代碼的 Google 例外維持通用代碼，以免洩漏私人文件或帳戶資訊。不能把通用代碼直接當成錯誤轉換失效或某一特定設定故障。
+這個通用代碼表示未取得成功保存確認，不能單靠它區分試算表存取、Google 授權或其他後端例外。最新版採用擁有人提供的 VL1 式 `collectorBridge`：以 JSON 字串傳入／回覆，業務錯誤透過正常回呼傳回固定階段代碼，Google 呼叫層失敗仍有獨立錯誤回呼；不顯示原始私人訊息。原 VL4 工作表、ID、密碼及快照格式不變。
 
-在原 Apps Script 編輯器點 **Executions**（左側時鐘圖示），開啟最新 **Function: saveRecord / Status: Failed**，讀取 Error／Logs。只需核對錯誤訊息；不要把密碼、試算表 ID 或學生答案公開。若沒有這個執行項目，另核對原部署的執行身分與授權；不要新建空表或清除原網站資料。
+使用[完整更新頁](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-collector-update.html)替換原 Code.gs、Save，再發佈原部署的 New version；不用執行設定／清理。然後開啟[線上核對](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-live-check.html)，確認 `reportedRevision: VL4_RPC_JSON_20261202_1` 及 `rpc: PASS`。此頁不讀學生答案、不寫入或更改待傳紀錄；可編輯／容量檢查也不等於真實保存已成功。其後才在原學生瀏覽器補傳，教師重新讀取同一 ID。現有密碼雜湊（包括早期十字元設定）、私人屬性及舊分塊保持不變。
+
+如需從原 Apps Script 編輯器查 **Executions**（左側時鐘圖示），新入口為 **Function: collectorBridge**，舊入口為 **saveRecord**。新入口已捕捉業務錯誤，執行顯示 Completed 也不能代替回覆中的保存確認。只需核對固定錯誤碼；不要把密碼、試算表 ID 或學生答案公開。不要新建空表或清除原網站資料。
 
 網站會把上次同步錯誤保留在畫面，在自動重試及待傳期間標明「重試尚未獲確認」，不再一開始重試就隱藏；只有成功確認保存才清除。這項顯示修正不改任何學生答案或待傳內容，亦不等於已解決正式收集端的保存例外。
 

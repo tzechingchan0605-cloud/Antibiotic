@@ -75,6 +75,12 @@ Student status now identifies the current inquiry/version and distinguishes new 
 
 The syllabus workflow notes are updated. No question, syllabus learning target, rubric, XLSX formula or grading maximum changes are needed for this connection/display repair. R4 remains 29 points and WS remains 24 points. Recovery stays disabled. Automated tests never write synthetic records to production. The current environment cannot connect to Google Apps Script because of its network policy, so successful live Google saving must still be checked on the original test device. Retain browser site data until its same-ID upload is acknowledged and reread by the teacher.
 
+### VL1-style JSON collector update
+
+The owner supplied the working VL1 collector after confirming that the current VL4 URL, owner execution, Anyone access and editor read checks were correct, but saves still failed. The updated VL4 bridge now uses one `collectorBridge` entry with JSON-string requests and responses. Application exceptions return a fixed-code JSON envelope through Google's normal success callback. It keeps VL4's existing two-sheet storage, authentication, IDs and complete answers; VL1's storage/module settings are not imported. Object-key order alone no longer makes a same-version retry conflict: the original raw JSON, checksum and archived chunks remain untouched.
+
+Use the [complete Code.gs update page](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-collector-update.html) to replace the existing Code.gs, Save and publish a **New version of the same deployment**. Keep the existing Script Properties, password and spreadsheet; no setup, migration or cleanup is required. Website publication cannot update this private Google deployment. Then open the [live version check](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-live-check.html): it must report **`VL4_RPC_JSON_20261202_1`**. This separate page reads only the public revision, allocated grid size and edit permissions; it never reads student answers, writes records or loads the student application. A passing probe is not a successful save. Retry from the original student browser and confirm the same inquiry ID/version in the teacher cloud view.
+
 ## Missing-reflection submission without verification codes
 
 **Temporarily hidden:** the login recovery button and its hint are disabled by `REFLECTION_RECOVERY_ENABLED=false` in `ui-config.js`, at the owner’s request until Apps Script is updated. Start inquiry is unchanged. The implementation and all saved records are retained; re-enable only when the owner requests it. Recovery browser tests enable this flag only in isolated mocked bundles.
@@ -129,15 +135,15 @@ VL仍先探究，提交後揭示學習重點／反思，反思提交才解鎖學
 新探究保留analysisVersion2，使用rubricVersion4及taskVersion VL4-reflection-no-citation-6；最後題刪除引用讀數／數據要求，首範疇改評樣本判斷，其餘選擇、繁殖、遺傳及比例／效果機制不變。反思8分、總29分不變。舊R3／29、R2／23及歷史32分保留當時規準與獨立評分表。R3／R4六人工欄只接受整數，公式拒絕無效貼入；空白待評、0已評零分。紙本有作答機會的24分不能直接與VL29分換算。**舊下載Excel不會自動更新，須重新匯出**，先保存已評版本。
 
 <!-- paper-summary:start -->
-WS4 v12 · 1b71a54ce185
+WS4 v12 · b0e59ed6d392
 
 | 教材 | 頁數（中／英） | 繁中 | English |
 | --- | ---: | --- | --- |
-| 完整學生 PDF | 4 | [下載](paperwork/generated/VL4_studentPDF_zh_v12_1b71a54ce185.pdf) | [Download](paperwork/generated/VL4_studentPDF_en_v12_1b71a54ce185.pdf) |
-| 完整學生 Word | 4 | [下載](paperwork/generated/VL4_studentWord_zh_v12_1b71a54ce185.docx) | [Download](paperwork/generated/VL4_studentWord_en_v12_1b71a54ce185.docx) |
-| 完整連答案 PDF | 4 | [下載](paperwork/generated/VL4_answersPDF_zh_v12_1b71a54ce185.pdf) | [Download](paperwork/generated/VL4_answersPDF_en_v12_1b71a54ce185.pdf) |
-| 完整連答案 Word | 4 | [下載](paperwork/generated/VL4_answersWord_zh_v12_1b71a54ce185.docx) | [Download](paperwork/generated/VL4_answersWord_en_v12_1b71a54ce185.docx) |
-| D 教師指引、配對及評分 | 4 | [下載](paperwork/generated/VL4_D_zh_v12_1b71a54ce185.pdf) | [Download](paperwork/generated/VL4_D_en_v12_1b71a54ce185.pdf) |
+| 完整學生 PDF | 4 | [下載](paperwork/generated/VL4_studentPDF_zh_v12_b0e59ed6d392.pdf) | [Download](paperwork/generated/VL4_studentPDF_en_v12_b0e59ed6d392.pdf) |
+| 完整學生 Word | 4 | [下載](paperwork/generated/VL4_studentWord_zh_v12_b0e59ed6d392.docx) | [Download](paperwork/generated/VL4_studentWord_en_v12_b0e59ed6d392.docx) |
+| 完整連答案 PDF | 4 | [下載](paperwork/generated/VL4_answersPDF_zh_v12_b0e59ed6d392.pdf) | [Download](paperwork/generated/VL4_answersPDF_en_v12_b0e59ed6d392.pdf) |
+| 完整連答案 Word | 4 | [下載](paperwork/generated/VL4_answersWord_zh_v12_b0e59ed6d392.docx) | [Download](paperwork/generated/VL4_answersWord_en_v12_b0e59ed6d392.docx) |
+| D 教師指引、配對及評分 | 4 | [下載](paperwork/generated/VL4_D_zh_v12_b0e59ed6d392.pdf) | [Download](paperwork/generated/VL4_D_en_v12_b0e59ed6d392.pdf) |
 <!-- paper-summary:end -->
 
 見[生成與部署](paperwork/README.md)、[教學大綱](SYLLABUS.md)、[評分與版本](docs/rubric.md)。教材預覽／下載不改學生答案、圖像、事件、計時、雲端佇列或Excel。不新增Apps Script。

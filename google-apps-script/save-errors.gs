@@ -5,7 +5,7 @@ function saveFailureCode_(error, stage) {
   const raw = typeof error === 'string' ? error : String(error && typeof error.message === 'string' ? error.message : error || '');
   const known = /* GENERATED_KNOWN_CODES */ [];
   const words = raw.match(/\b[A-Z][A-Z0-9_]{4,79}\b/g) || [];
-  const stages = ['ENTRY','VALIDATE','LOCK','READ_INDEX','READ_EXISTING','DIGEST','OPEN_SHEETS','BATCH','CHUNKS_GROW','CHUNKS_RANGE','CHUNKS_FORMAT','CHUNKS_WRITE','CHUNKS_FLUSH','INDEX_GROW','INDEX_RANGE','INDEX_FORMAT','INDEX_WRITE','INDEX_FLUSH','RPC'];
+  const stages = ['ENTRY','VALIDATE','LOCK','READ_INDEX','READ_EXISTING','DIGEST','OPEN_SHEETS','BATCH','CHUNKS_GROW','CHUNKS_RANGE','CHUNKS_FORMAT','CHUNKS_WRITE','CHUNKS_FLUSH','INDEX_GROW','INDEX_RANGE','INDEX_FORMAT','INDEX_WRITE','INDEX_FLUSH','RPC','STORAGE'];
   for (const word of words) {
     if (known.includes(word)) return word;
     for (const name of stages) if (['AUTH_REQUIRED','PERMISSION','LIMIT','RANGE','ACCESS','SERVICE','ERROR'].some(reason=>word==='SAVE_'+name+'_'+reason)) return word;

@@ -7,6 +7,7 @@
   const channel = <?!= JSON.stringify(channel) ?>;
   const handshakeId = <?!= JSON.stringify(requestId) ?>;
   const moduleId = 'VL_BIO_ANTIBIOTICS';
+  const collectorRevision = <?!= JSON.stringify(VL4_COLLECTOR_REVISION) ?>;
   const classifyFailure = <?!= saveFailureCode_.toString() ?>;
   const target = window.top;
   const active = new Set();
@@ -20,24 +21,19 @@
         message.type !== 'VL4_REQUEST' || message.moduleId !== moduleId ||
         message.channel !== channel || !/^[A-Za-z0-9_-]{24,80}$/.test(message.requestId || '') ||
         active.has(message.requestId)) return;
-    if (!['save','list','recoveryLookup','recoveryChoose','recoverySubmit','gradesImport'].includes(message.action)) return;
+    if (!['health','storageHealth','save','list','recoveryLookup','recoveryChoose','recoverySubmit','gradesImport'].includes(message.action)) return;
     active.add(message.requestId);
-    const done = result => { active.delete(message.requestId); reply(message.requestId, true, result); };
-    const failed = error => {
+    const failed = error => {active.delete(message.requestId);reply(message.requestId,false,null,classifyFailure(error,'RPC'));};
+    const done = raw => {
+      let response;try{response=JSON.parse(raw);}catch(error){failed({message:'RPC_RESPONSE_INVALID'});return;}
       active.delete(message.requestId);
-      // Never send stack traces or request payloads (which may contain a password).
-      reply(message.requestId, false, null, classifyFailure(error, 'RPC'));
+      if(response&&response.ok===true)reply(message.requestId,true,response.result);
+      else reply(message.requestId,false,null,classifyFailure({message:response&&response.code||'RPC_RESPONSE_INVALID'},'RPC'));
     };
-    const payload = message.payload || {};
-    const runner = google.script.run.withSuccessHandler(done).withFailureHandler(failed);
-    if (message.action === 'save') runner.saveRecord(payload.record);
-    else if(message.action==='list')runner.listRecords(payload.password, payload.cursor || '', payload.limit || 25);
-    else if(message.action==='recoveryLookup')runner.lookupReflectionRecovery(payload.profile);
-    else if(message.action==='recoveryChoose')runner.chooseReflectionRecovery(payload.token,payload.key);
-    else if(message.action==='recoverySubmit')runner.submitReflectionRecovery(payload.token,payload.id,payload.version,payload.text,payload.confirmed,payload.requestId);
-    else if(message.action==='gradesImport')runner.importTeacherAssessments(payload.password,payload.entries);
+    google.script.run.withSuccessHandler(done).withFailureHandler(failed)
+      .collectorBridge(JSON.stringify({moduleId:moduleId,action:message.action,payload:message.payload||{}}));
   });
-  target.postMessage({ type: 'VL4_READY', moduleId, channel, requestId: handshakeId, capabilities:['reflection-profile-v2','grades-v1'] }, parentOrigin);
+  target.postMessage({ type: 'VL4_READY', moduleId, channel, requestId: handshakeId, collectorRevision:collectorRevision, capabilities:['reflection-profile-v2','grades-v1','json-rpc-v1','save-stages-v1','storage-health-v1'] }, parentOrigin);
 })();
 </script>
 </body></html>
