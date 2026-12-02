@@ -112,8 +112,8 @@ test('isolated Google-origin bridge collects independent desktop/mobile inquirie
     await teacher.locator('#teacherPassword').fill(service.password);
     const beforeRead = service.listCalls.length;
     await teacher.locator('#refreshCloud').click();
-    await expect(teacher.locator('#dashboardStatus')).toHaveText('已讀取雲端已遞交紀錄 · 0');
-    await expect(teacher.locator('#teacherRows [data-view]')).toHaveCount(0); // Autosaved drafts remain in exports, not in the submitted-record viewer.
+    await expect(teacher.locator('#dashboardStatus')).toHaveText('完整雲端讀取完成；已遞交探究 · 0');
+    await expect(teacher.locator('#teacherRows [data-view]')).toHaveCount(3); // All authenticated cloud-saved progress is visible, even before submission.
     expect(service.listCalls.slice(beforeRead)).toHaveLength(2);
     expect(service.listCalls.slice(beforeRead).every(call => call.authenticated)).toBe(true);
     expect(service.listCalls.at(-1).cursor).not.toBe('');
@@ -146,7 +146,7 @@ test('isolated Google-origin bridge collects independent desktop/mobile inquirie
     await teacher.locator('#exportExcel').click();
     await expect.poll(() => service.listCalls.length).toBe(beforeFailedExport + 2);
     await expect(teacher.locator('#dashboardStatus')).toContainText('上次成功讀取');
-    await expect(teacher.locator('#teacherRows [data-view]')).toHaveCount(0);
+    await expect(teacher.locator('#teacherRows [data-view]')).toHaveCount(3);
     await expect(teacher.locator('#teacherDetail')).toBeHidden();
     expect(downloads).toHaveLength(1); // The earlier successful workbook only; no partial-class download.
     service.failLaterPage = false;

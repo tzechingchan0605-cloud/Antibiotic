@@ -23701,6 +23701,21 @@ var require_exceljs_min = __commonJS({
   }
 });
 
+// sync-messages.js
+function publicSyncError(value) {
+  return typeof value === "string" && /^[A-Z][A-Z0-9_]{4,79}$/.test(value) ? value : "CLOUD_REQUEST_FAILED";
+}
+function syncErrorMessageKey(value) {
+  const code = publicSyncError(value);
+  if (["CLOUD_BRIDGE_TIMEOUT", "CLOUD_BRIDGE_LOAD_FAILED", "CLOUD_SEND_FAILED", "CLOUD_BRIDGE_RECONNECTED"].includes(code)) return "cloudConnectionAdvice";
+  if (["CLOUD_REQUEST_TIMEOUT", "BACKEND_BUSY"].includes(code)) return "cloudServerTimeoutAdvice";
+  if (code.startsWith("LOCAL_")) return "cloudLocalAdvice";
+  if (["BACKEND_NOT_INITIALIZED", "SPREADSHEET_ID_REQUIRED", "SPREADSHEET_ID_REQUIRED_OR_INVALID", "VL4_SHEET_SCHEMA_MISMATCH", "ALLOWED_APP_ORIGINS_REQUIRED", "ALLOWED_APP_ORIGINS_INVALID"].includes(code)) return "cloudSetupAdvice";
+  if (["VERSION_CONFLICT", "RECORD_PROTECTED"].includes(code)) return "cloudVersionAdvice";
+  if (code === "SAVE_ACK_INVALID") return "cloudAckAdvice";
+  return "cloudGeneralAdvice";
+}
+
 // ui-config.js
 var REFLECTION_RECOVERY_ENABLED = false;
 
@@ -23814,14 +23829,20 @@ function captureOriginal(record) {
 }
 
 // submission-view.js
-function isSubmittedRecord(record) {
-  return Boolean(record?.submittedAt && record.moduleId === MODULE_ID && !record.demo && record.role !== "teacher" && record.profile?.email?.trim().toLowerCase() !== TEACHER_EMAIL);
+function isCloudStudentRecord(record) {
+  return Boolean(record && record.moduleId === MODULE_ID && !record.demo && record.role !== "teacher" && record.profile?.email?.trim().toLowerCase() !== TEACHER_EMAIL);
 }
-function submittedRecordView(record) {
-  if (!isSubmittedRecord(record)) return null;
+function isSubmittedRecord(record) {
+  return Boolean(record?.submittedAt && isCloudStudentRecord(record));
+}
+function cloudRecordView(record) {
+  if (!isCloudStudentRecord(record)) return null;
   const view = structuredClone(record);
   if (!view.reflectionSubmittedAt && view.answers) delete view.answers.reflection;
   return view;
+}
+function submittedRecordView(record) {
+  return isSubmittedRecord(record) ? cloudRecordView(record) : null;
 }
 function submittedRecordVersion(record) {
   const version = record?.reflectionSubmittedAt ? record.finalSaveVersion : record?.inquirySaveVersion;
@@ -23941,6 +23962,30 @@ var language = "zh";
 var pair = (zh, en) => [zh, en];
 var text = (value) => Array.isArray(value) ? language === "en" ? glossEnglish(value[1]) : value[0] : String(value ?? "");
 var L = {
+  teacherRecordScope: pair("\u986F\u793A\u96F2\u7AEF\u7D00\u9304", "Cloud records to display"),
+  teacherScopeSubmitted: pair("\u53EA\u986F\u793A\u5DF2\u905E\u4EA4\u63A2\u7A76", "Submitted inquiries only"),
+  teacherScopeAll: pair("\u5168\u90E8\u96F2\u7AEF\u5DF2\u4FDD\u5B58\u7D00\u9304\uFF08\u5305\u62EC\u672A\u905E\u4EA4\uFF09", "All cloud-saved records (including unsubmitted inquiries)"),
+  teacherCloudNotLoaded: pair("\u5C1A\u672A\u6210\u529F\u8B80\u53D6\u96F2\u7AEF\uFF0C\u4E0D\u80FD\u5224\u5B9A\u662F\u5426\u5DF2\u6709\u4FDD\u5B58\u3002", "The cloud has not been read successfully, so saved records have not been confirmed."),
+  teacherCloudSavedCount: pair("\u96F2\u7AEF\u5DF2\u4FDD\u5B58", "Cloud-saved"),
+  teacherCloudSubmittedCount: pair("\u5DF2\u905E\u4EA4\u63A2\u7A76", "Submitted inquiries"),
+  teacherCloudDraftCount: pair("\u672A\u905E\u4EA4\u8349\u7A3F", "Unsubmitted drafts"),
+  teacherCloudDraftReport: pair("\u96F2\u7AEF\u5DF2\u4FDD\u5B58\u8349\u7A3F\uFF08\u672A\u905E\u4EA4\uFF09", "Cloud-saved draft (not submitted)"),
+  teacherCloudDraftVersion: pair("\u8349\u7A3F\u4FDD\u5B58\u7248\u672C", "Saved draft version"),
+  cloudReadyToSave: pair("\u958B\u59CB\u63A2\u7A76\u5F8C\u6703\u81EA\u52D5\u4FDD\u5B58\uFF1B\u76EE\u524D\u6C92\u6709\u5F85\u50B3\u7D00\u9304\u3002", "Answers will save automatically after starting an inquiry. No records are currently queued."),
+  cloudErrorCode: pair("\u932F\u8AA4\u4EE3\u78BC\uFF1A", "Error code:"),
+  cloudConnectionAdvice: pair("\u5C1A\u672A\u9023\u63A5\u5230 Google \u6536\u96C6\u670D\u52D9\uFF0C\u7B54\u6848\u672A\u7372\u96F2\u7AEF\u78BA\u8A8D\u3002\u8001\u5E2B\u9700\u6838\u5C0D Apps Script \u7DB2\u5740\u3001\u90E8\u7F72\u53CA\u5B58\u53D6\u8A2D\u5B9A\uFF1B\u672C\u6A5F\u7B54\u6848\u4ECD\u4FDD\u7559\u3002", "The Google collector could not be connected, so no cloud save is confirmed. The teacher should check the Apps Script URL, deployment and access settings. Local answers are retained."),
+  cloudServerTimeoutAdvice: pair("Google \u6536\u96C6\u7AEF\u5C1A\u672A\u56DE\u8986\u4FDD\u5B58\u78BA\u8A8D\uFF0C\u8ACB\u4FDD\u7559\u9801\u9762\u4E26\u91CD\u8A66\uFF1B\u6301\u7E8C\u767C\u751F\u6642\u8ACB\u8001\u5E2B\u6AA2\u67E5 Apps Script \u57F7\u884C\u7D00\u9304\u3002", "The Google collector has not returned a save acknowledgment. Keep the page and retry. If this continues, ask the teacher to check Apps Script execution logs."),
+  cloudSetupAdvice: pair("Google \u6536\u96C6\u7AEF\u8A2D\u5B9A\u672A\u5B8C\u6210\u6216\u4E0D\u4E00\u81F4\uFF0C\u8ACB\u8001\u5E2B\u6838\u5C0D\u539F\u8A66\u7B97\u8868\u53CA Script Properties\uFF1B\u4E0D\u8981\u6E05\u9664\u7B54\u6848\u6216\u91CD\u5EFA\u8A66\u7B97\u8868\u3002", "The Google collector setup is incomplete or inconsistent. The teacher should check the original spreadsheet and Script Properties. Do not erase answers or replace the spreadsheet."),
+  cloudLocalAdvice: pair("\u672C\u6A5F\u4FDD\u5B58\u6216\u5099\u4EFD\u767C\u751F\u554F\u984C\uFF0C\u672A\u80FD\u78BA\u8A8D\u9019\u6B21\u4E0A\u50B3\u3002\u8ACB\u4FDD\u7559\u76EE\u524D\u9801\u9762\u53CA\u7DB2\u7AD9\u8CC7\u6599\uFF0C\u806F\u7D61\u8001\u5E2B\u5354\u52A9\uFF1B\u4E0D\u8981\u6E05\u7A7A\u7D00\u9304\u3002", "Local saving or backup has a problem, and this upload is not confirmed. Retain the page and site data, and contact the teacher. Do not clear records."),
+  cloudVersionAdvice: pair("\u96F2\u7AEF\u5DF2\u6709\u885D\u7A81\u6216\u8F03\u65B0\u7684\u7D00\u9304\uFF0C\u7CFB\u7D71\u4FDD\u7559\u5169\u908A\u8CC7\u6599\u800C\u4E0D\u8986\u84CB\u3002\u8ACB\u806F\u7D61\u8001\u5E2B\u6838\u5C0D\u9019\u500B\u63A2\u7A76 ID\u3002", "The cloud has a conflicting or newer record. Data are retained rather than overwritten. Ask the teacher to check this inquiry ID."),
+  cloudAckAdvice: pair("\u6536\u96C6\u7AEF\u672A\u56DE\u50B3\u6709\u6548\u7684\u4FDD\u5B58\u78BA\u8A8D\uFF0C\u4E0D\u80FD\u8996\u70BA\u6210\u529F\u4E0A\u96F2\u3002\u8ACB\u8001\u5E2B\u6838\u5C0D\u73FE\u6709\u6536\u96C6\u7DB2\u5740\u53CA\u7A0B\u5F0F\u7248\u672C\u3002", "The collector did not return a valid save acknowledgment. This is not a confirmed cloud save. Ask the teacher to check the collector URL and code version."),
+  cloudGeneralAdvice: pair("\u4E0A\u50B3\u672A\u7372\u78BA\u8A8D\uFF0C\u672C\u6A5F\u7B54\u6848\u4ECD\u4FDD\u7559\u3002\u8ACB\u5148\u91CD\u8A66\uFF1B\u5982\u4ECD\u5931\u6557\uFF0C\u5C07\u4EE5\u4E0B\u932F\u8AA4\u4EE3\u78BC\u4EA4\u7D66\u8001\u5E2B\u6838\u5C0D\u6536\u96C6\u7AEF\u3002", "The upload is not confirmed; local answers remain. Retry, and if it still fails, give this error code to the teacher to check the collector."),
+  cloudEndpointCheck: pair("\u958B\u555F\u6536\u96C6\u7AEF\u6AA2\u67E5\u9023\u7DDA\uFF08\u4E0D\u6703\u905E\u4EA4\u7B54\u6848\uFF09", "Open collector to check the connection (does not submit answers)"),
+  demoCloudNotSaved: pair("\u793A\u7BC4\u6A21\u5F0F\uFF1A\u4E0D\u6703\u5EFA\u7ACB\u6216\u4E0A\u50B3\u5B78\u751F\u4F5C\u7B54\u7D00\u9304\u3002", "Demonstration mode: no student answer record is created or uploaded."),
+  cloudCurrentSaved: pair("\u672C\u6B21\u6700\u65B0\u4F5C\u7B54\u5DF2\u7372\u96F2\u7AEF\u78BA\u8A8D\u4FDD\u5B58\u3002", "The cloud has confirmed saving your latest answers for this inquiry."),
+  cloudCurrentEditing: pair("\u6B63\u5728\u4FDD\u5B58\u6700\u65B0\u6539\u52D5\uFF0C\u9019\u6B21\u65B0\u4F5C\u7B54\u5C1A\u672A\u7372\u96F2\u7AEF\u78BA\u8A8D\u3002", "Saving your latest edits; these new answers are not yet confirmed in the cloud."),
+  cloudCurrentPending: pair("\u672C\u6B21\u6700\u65B0\u4F5C\u7B54\u5C1A\u672A\u7372\u96F2\u7AEF\u78BA\u8A8D\uFF0C\u8ACB\u4FDD\u7559\u9801\u9762\u53CA\u91CD\u8A66\u3002", "Your latest answers for this inquiry are not yet confirmed in the cloud. Keep the page and retry."),
+  cloudSavedVersion: pair("\u4FDD\u5B58\u7248\u672C", "Saved version"),
   cloudInquirySubmitted: pair("\u63A2\u7A76\u5DF2\u6210\u529F\u905E\u4EA4\u81F3\u96F2\u7AEF\uFF1B\u8ACB\u5B8C\u6210\u53CD\u601D", "Inquiry submitted to the cloud; complete your reflection"),
   cloudFinalSubmitted: pair("\u63A2\u7A76\u53CA\u53CD\u601D\u5DF2\u6210\u529F\u905E\u4EA4\u81F3\u96F2\u7AEF", "Inquiry and reflection successfully submitted to the cloud"),
   cloudSubmissionPending: pair("\u5C1A\u672A\u5B8C\u6210\u96F2\u7AEF\u905E\u4EA4\uFF0C\u7B54\u6848\u5DF2\u4FDD\u5B58\u5728\u672C\u6A5F", "Cloud submission is not yet confirmed; answers are saved on this device"),
@@ -23949,8 +23994,8 @@ var L = {
   inquiryCloudFailed: pair("\u63A2\u7A76\u7B54\u6848\u5DF2\u4FDD\u5B58\u5728\u672C\u6A5F\uFF0C\u4F46\u5C1A\u672A\u7372\u96F2\u7AEF\u78BA\u8A8D\u905E\u4EA4\u3002\u8ACB\u91CD\u8A66\u96F2\u7AEF\u4FDD\u5B58\uFF0C\u4E26\u4FDD\u7559\u7DB2\u7AD9\u8CC7\u6599\u3002", "The inquiry is saved on this device but cloud submission is not confirmed. Retry the cloud save and retain site data."),
   submissionVersion: pair("\u905E\u4EA4\u7248\u672C", "Submitted version"),
   submittedTime: pair("\u905E\u4EA4\u6642\u9593", "Submission time"),
-  cloudReadFailedRetained: pair("\u672A\u80FD\u91CD\u65B0\u8B80\u53D6\u96F2\u7AEF\uFF1B\u76EE\u524D\u4ECD\u986F\u793A\u4E0A\u6B21\u6210\u529F\u8B80\u53D6\u7684\u5DF2\u905E\u4EA4\u7248\u672C\uFF0C\u53EF\u7E7C\u7E8C\u6AA2\u8996\u53CA\u5132\u5B58 PDF\u3002Excel \u532F\u51FA\u5FC5\u9808\u91CD\u65B0\u8B80\u53D6\u6210\u529F\u3002", "Cloud refresh failed. Previously loaded submitted versions remain available to view and save as PDF. Excel export requires a successful fresh read."),
-  teacherCloudReading: pair("\u6B63\u5728\u8B80\u53D6\u96F2\u7AEF\u5DF2\u905E\u4EA4\u7D00\u9304\uFF1B\u5DF2\u8B80\u53D6\u7684\u5831\u544A\u4ECD\u53EF\u958B\u555F\u3002", "Loading submitted cloud records. Previously loaded reports can still be opened."),
+  cloudReadFailedRetained: pair("\u672A\u80FD\u91CD\u65B0\u8B80\u53D6\u96F2\u7AEF\uFF1B\u76EE\u524D\u4ECD\u986F\u793A\u4E0A\u6B21\u6210\u529F\u8B80\u53D6\u7684\u4FDD\u5B58\u7248\u672C\uFF0C\u53EF\u7E7C\u7E8C\u6AA2\u8996\uFF1B\u5DF2\u905E\u4EA4\u7248\u672C\u53EF\u5132\u5B58 PDF\u3002Excel \u532F\u51FA\u5FC5\u9808\u91CD\u65B0\u8B80\u53D6\u6210\u529F\u3002", "Cloud refresh failed. Previously loaded saved versions remain available to view; submitted versions can be saved as PDF. Excel export requires a successful fresh read."),
+  teacherCloudReading: pair("\u6B63\u5728\u8B80\u53D6\u96F2\u7AEF\u5DF2\u4FDD\u5B58\u7D00\u9304\uFF1B\u5DF2\u8B80\u53D6\u7684\u5831\u544A\u4ECD\u53EF\u958B\u555F\u3002", "Loading cloud-saved records. Previously loaded reports can still be opened."),
   teacherSubmittedReport: pair("\u5DF2\u905E\u4EA4\u7684\u5B78\u7FD2\u7D00\u9304", "Submitted learning record"),
   teacherSavePDF: pair("\u5132\u5B58\u9019\u4EFD\u5DF2\u905E\u4EA4\u7D00\u9304 PDF", "Save this submitted record as PDF"),
   teacherSavePDFHint: pair("\u6309\u6B64\u958B\u555F\u5217\u5370\u8996\u7A97\uFF0C\u9078\u64C7\u300C\u5132\u5B58\u70BA PDF\u300D\uFF0C\u5373\u53EF\u4FDD\u5B58\u76EE\u524D\u9019\u4EFD\u5DF2\u905E\u4EA4\u7248\u672C\u4E26\u8F49\u4EA4\u5B78\u751F\u3002\u672A\u905E\u4EA4\u7684\u53CD\u601D\u8349\u7A3F\u4E0D\u5305\u62EC\u5728\u5167\u3002", "Open the print window and choose Save as PDF to keep this submitted version for the student. Unsubmitted reflection drafts are excluded."),
@@ -24385,8 +24430,8 @@ var L = {
   teacherCloudVersion: pair("\u5DF2\u8B80\u53D6\u7684\u96F2\u7AEF\u905E\u4EA4\u7248\u672C\uFF1A", "Submitted cloud version read:"),
   teacherLocalVersion: pair("\u672C\u6A5F\u8CC7\u6599\u7248\u672C\uFF1A", "Local record version:"),
   teacherReportRefreshing: pair("\u6B63\u5728\u91CD\u65B0\u8B80\u53D6\u96F2\u7AEF\u8CC7\u6599\uFF0C\u8ACB\u7A0D\u5019\u2026\u2026", "Reloading cloud data; please wait\u2026"),
-  teacherLoadPrompt: pair("\u8ACB\u8F38\u5165\u6559\u5E2B\u5BC6\u78BC\u4E26\u8B80\u53D6\u96F2\u7AEF\u3002\u4E0B\u8868\u53EA\u986F\u793A\u96F2\u7AEF\u5DF2\u905E\u4EA4\u7684\u7D00\u9304\uFF0C\u4E0D\u986F\u793A\u672C\u6A5F\u6216\u672A\u905E\u4EA4\u8349\u7A3F\u3002", "Enter the teacher password and load cloud records. Only cloud submissions are shown; local records and unsubmitted drafts are excluded."),
-  teacherCloudLoaded: pair("\u5DF2\u8B80\u53D6\u96F2\u7AEF\u5DF2\u905E\u4EA4\u7D00\u9304", "Submitted cloud records loaded"),
+  teacherLoadPrompt: pair("\u8ACB\u8F38\u5165\u6559\u5E2B\u5BC6\u78BC\u4E26\u8B80\u53D6\u96F2\u7AEF\u3002\u4E0B\u8868\u986F\u793A\u96F2\u7AEF\u5DF2\u4FDD\u5B58\u7684\u4F5C\u7B54\u53CA\u9032\u5EA6\uFF0C\u5305\u62EC\u672A\u905E\u4EA4\u63A2\u7A76\uFF1B\u4E0D\u8B80\u53D6\u5B78\u751F\u88DD\u7F6E\u7684\u5373\u6642\u672C\u6A5F\u8CC7\u6599\u3002", "Enter the teacher password and load cloud records. The table shows cloud-saved answers and progress, including unsubmitted inquiries. It does not read live data from student devices."),
+  teacherCloudLoaded: pair("\u5B8C\u6574\u96F2\u7AEF\u8B80\u53D6\u5B8C\u6210\uFF1B\u5DF2\u905E\u4EA4\u63A2\u7A76", "Complete cloud read; submitted inquiries"),
   student: pair("\u5B78\u751F", "Student"),
   observationAccuracy: pair("\u89C0\u5BDF\u6E96\u78BA\u5EA6", "Observation accuracy"),
   totalTime: pair("\u7E3D\u7528\u6642", "Total time"),
@@ -24399,7 +24444,7 @@ var L = {
   teacherTimeHint: pair("\u5404\u968E\u6BB5\u5DF2\u4FDD\u5B58\u7684\u6709\u6548\u7528\u6642\u3002", "Saved active time across the inquiry phases."),
   account: pair("\u5207\u63DB\u5E33\u6236", "Switch account"),
   teacher: pair("\u6559\u5E2B\u5100\u8868\u677F", "Teacher dashboard"),
-  teacherIntro: pair("\u8F38\u5165\u6559\u5E2B\u5BC6\u78BC\u5F8C\u67E5\u770B\u96F2\u7AEF\u5DF2\u905E\u4EA4\u7248\u672C\u3002\u300C\u6AA2\u8996\u300D\u76F4\u63A5\u958B\u555F\u5DF2\u8B80\u53D6\u7684\u5831\u544A\uFF1B\u6309\u91CD\u65B0\u8B80\u53D6\u624D\u53D6\u5F97\u66F4\u65B0\u3002", "Enter the teacher password to view cloud submissions. View opens the loaded report directly; reload to fetch updates."),
+  teacherIntro: pair("\u8F38\u5165\u6559\u5E2B\u5BC6\u78BC\u5F8C\u67E5\u770B\u96F2\u7AEF\u5DF2\u4FDD\u5B58\u7684\u4F5C\u7B54\u53CA\u9032\u5EA6\uFF08\u5305\u62EC\u672A\u905E\u4EA4\u63A2\u7A76\uFF09\u3002\u300C\u6AA2\u8996\u300D\u76F4\u63A5\u958B\u555F\u5DF2\u8B80\u53D6\u7684\u5831\u544A\uFF1B\u6309\u91CD\u65B0\u8B80\u53D6\u624D\u53D6\u5F97\u66F4\u65B0\u3002", "Enter the teacher password to view cloud-saved answers and progress, including unsubmitted inquiries. View opens the loaded report directly; reload to fetch updates."),
   password: pair("\u6559\u5E2B\u96F2\u7AEF\u5BC6\u78BC\uFF08\u53EA\u5728\u76EE\u524D\u9801\u9762\u4F7F\u7528\uFF09", "Teacher cloud password (current page only)"),
   passwordPH: pair("\u5728\u79C1\u4EBA Script Properties \u8A2D\u5B9A\u7684\u5BC6\u78BC", "Password set in private Script Properties"),
   refresh: pair("\u9A57\u8B49\u4E26\u8B80\u53D6\u5168\u90E8\u96F2\u7AEF\u7D00\u9304", "Authenticate and load all cloud records"),
@@ -25200,7 +25245,7 @@ function teacherRowsMarkup(records, language2 = "zh") {
     const profile = record.profile || {}, accuracy = observationAccuracy(record);
     const status = record.reflectionSubmittedAt ? "complete" : record.submittedAt ? "reflection" : "in-progress";
     const phase = Number.isInteger(record.phase) && record.phase >= 1 && record.phase <= 4 ? record.phase : 1;
-    const progress = record.reflectionSubmittedAt ? tr2("teacherComplete") : record.submittedAt ? tr2("teacherReflection") : `${tr2("teacherPhase")} ${phase}`;
+    const progress = record.reflectionSubmittedAt ? tr2("teacherComplete") : record.submittedAt ? tr2("teacherReflection") : `${tr2("teacherCloudDraftCount")} \xB7 ${tr2("teacherPhase")} ${phase}`;
     return `<tr><td><strong>${esc2(profile.name || "\u2014")}</strong><small>${esc2(profile.email || "\u2014")}</small></td><td>${esc2(profile.className || profile.classInfo || "\u2014")}</td><td><span class="teacher-progress ${status}">${esc2(progress)}</span></td><td class="teacher-accuracy">${accuracy.correct} / ${accuracy.total}</td><td class="teacher-duration">${esc2(activeDuration(record, language2))}</td><td class="teacher-updated">${esc2(updatedTime(record.savedAt, language2))}</td><td><button class="secondary teacher-view" data-view="${esc2(record.id)}" aria-label="${esc2(tr2("viewRecord") + " " + (profile.name || ""))}" title="${esc2(tr2("recordId") + ": " + record.id)}">${esc2(tr2("viewRecord"))}</button></td></tr>`;
   }).join("");
 }
@@ -25346,7 +25391,7 @@ async function readTeacherAssessments(bytes, records) {
 }
 
 // paperwork/fingerprint.js
-var PAPER_FINGERPRINT = "4c1b2504726d849e12dd7c4b5d895f43e9852888be4559f27f412801d236ef05";
+var PAPER_FINGERPRINT = "29541610f3c377965fef300a08378b9928a1d5649e8ed45022cb4bee1436753d";
 
 // inquiry-content.js
 var VARIABLE_OPTIONS = [["disc", "vDisc"], ["sample", "vSample"], ["medium", "vMedium"], ["zone", "vZone"], ["strain", "vStrain"], ["distribution", "vDistribution"], ["preparation", "vPreparation"]];
@@ -26522,7 +26567,7 @@ function createExperimentBench({ getRecord, getPlateIndex, setPlateIndex, save: 
 }
 
 // cloud-config.js
-var CLOUD_ENDPOINT = "https://script.google.com/macros/s/AKfycbwbXrqfrrig9meYnCSFmHptAiaSXl2RM-f49dNG-PCC9st8ZvLXOnprwHD1ASOIRj8T/exec";
+var CLOUD_ENDPOINT = "https://script.google.com/macros/s/AKfycbz5owxNaqzKTAnsEimIzDqSKvzpbdNa3cGVaOiFaPEStCJH43qszh9ZhelCwBg2djOE/exec";
 var MODULE_ID2 = "VL_BIO_ANTIBIOTICS";
 var CLOUD_QUEUE_KEY = "vl4.antibiotics.cloud.queue.v1";
 var CLOUD_BACKUP_KEY = "vl4.antibiotics.cloud.backups.v1";
@@ -26619,9 +26664,12 @@ function createCloudBridge(endpoint, options = {}) {
       readyReject = reject;
       hostWindow.addEventListener("message", onMessage);
       frame = doc.createElement("iframe");
-      frame.hidden = true;
+      frame.style.cssText = "position:fixed;left:-10000px;top:0;width:320px;height:240px;border:0;pointer-events:none;";
+      frame.setAttribute?.("aria-hidden", "true");
+      frame.tabIndex = -1;
       frame.title = "VL4 cloud transport";
       frame.referrerPolicy = "no-referrer";
+      frame.onerror = () => reject(new Error("CLOUD_BRIDGE_LOAD_FAILED"));
       const url = new URL(endpoint);
       url.searchParams.set("parentOrigin", hostWindow.location.origin);
       url.searchParams.set("channel", channel);
@@ -26688,6 +26736,13 @@ function createCloudBridge(endpoint, options = {}) {
 }
 
 // cloud-sync.js
+var CONNECTION_FAILURES = /* @__PURE__ */ new Set([
+  "CLOUD_BRIDGE_TIMEOUT",
+  "CLOUD_REQUEST_TIMEOUT",
+  "CLOUD_SEND_FAILED",
+  "CLOUD_BRIDGE_RECONNECTED",
+  "CLOUD_BRIDGE_LOAD_FAILED"
+]);
 function isStudentRecord(record) {
   return Boolean(record && record.schemaVersion === 1 && record.moduleId === MODULE_ID2 && typeof record.id === "string" && /^[A-Za-z0-9_-]{8,120}$/.test(record.id) && Number.isSafeInteger(record.version) && record.version >= 1 && record.demo === false && record.role !== "teacher" && record.profile && typeof record.profile.email === "string" && record.profile.email.trim().toLowerCase() !== TEACHER_EMAIL2);
 }
@@ -26876,6 +26931,7 @@ function createCloudSync({
           failed.delete(record.id);
           confirmedCount++;
         } catch (error) {
+          if (CONNECTION_FAILURES.has(error.message)) throw error;
           failed.set(record.id, { version: record.version, error });
         }
       }
@@ -27054,6 +27110,7 @@ var animation = null;
 var saveTimer = null;
 var generation = 0;
 var teacherReadRequest = 0;
+var localChangesPending = false;
 var teacherProfile = null;
 var teacherPassword = "";
 var cloudRecords = null;
@@ -27080,11 +27137,45 @@ function cloudStatus(status) {
   cloudState = status;
   const key = { unconfigured: "cloudUnconfigured", pending: "cloudPending", syncing: "cloudSyncing", synced: "cloudSynced", error: "cloudError" }[status.key] || "cloudError";
   for (const id of ["cloudStatus", "loginCloudStatus"]) {
-    $("#" + id).textContent = t(key);
+    $("#" + id).textContent = t(status.key === "pending" && !state && !status.pendingCount ? "cloudReadyToSave" : key);
     $("#" + id).dataset.state = status.key;
   }
   $("#retryCloud").hidden = !CLOUD_ENDPOINT;
+  renderSyncDetails();
   renderFinalCloudStatus();
+}
+function renderSyncDetails() {
+  const failed = cloudState.key === "error", code = publicSyncError(cloudState.error);
+  for (const id of ["cloudErrorDetail", "loginCloudErrorDetail"]) {
+    const el = $("#" + id);
+    if (el) {
+      el.hidden = !failed;
+      el.textContent = failed ? `${t(syncErrorMessageKey(code))} ${t("cloudErrorCode")} ${code}` : "";
+      el.dataset.code = failed ? code : "";
+    }
+  }
+  for (const id of ["cloudEndpointCheck", "loginCloudEndpointCheck"]) {
+    const el = $("#" + id);
+    if (el) {
+      el.hidden = !failed || !CLOUD_ENDPOINT;
+      el.href = CLOUD_ENDPOINT;
+    }
+  }
+  if ($("#loginRetryCloud")) $("#loginRetryCloud").hidden = !CLOUD_ENDPOINT || !(failed || cloudState.pendingCount);
+  const receipt = $("#cloudRecordReceipt");
+  if (!receipt) return;
+  receipt.hidden = !state;
+  if (!state) return;
+  if (state.demo) {
+    receipt.textContent = t("demoCloudNotSaved");
+    receipt.dataset.state = "demo";
+    return;
+  }
+  const confirmed = !localChangesPending && cloud.isConfirmed(state);
+  receipt.dataset.state = confirmed ? "synced" : "pending";
+  receipt.dataset.recordId = state.id;
+  receipt.dataset.version = String(state.version);
+  receipt.textContent = t(confirmed ? "cloudCurrentSaved" : localChangesPending ? "cloudCurrentEditing" : "cloudCurrentPending") + ` \xB7 ${t("recordId")} ${state.id}` + (localChangesPending ? "" : ` \xB7 ${t("cloudSavedVersion")} ${state.version}`);
 }
 var cloud = createCloudSync({ endpoint: CLOUD_ENDPOINT, status: cloudStatus });
 var reflectionRecovery = createReflectionRecovery({ host: $("#reflectionRecovery"), cloud, getLanguage: () => language, onLanguageChange: () => relabel(), onClose: () => {
@@ -27133,6 +27224,7 @@ function settleTime() {
 }
 function save() {
   clearTimeout(saveTimer);
+  saveTimer = null;
   if (!state || state.demo) return !!state?.demo;
   settleTime();
   try {
@@ -27152,15 +27244,20 @@ function save() {
       cacheSaved = false;
     }
     $("#localStatus").textContent = t(cacheSaved ? "localSaved" : "localBackupLimited");
-    cloud.enqueue(copy).catch(() => cloudStatus({ key: "error" }));
+    localChangesPending = false;
+    cloud.enqueue(copy).catch((error) => cloudStatus({ key: "error", error: error.message }));
     return true;
   } catch {
+    localChangesPending = true;
     $("#localStatus").textContent = t("storageError");
     toast("storageError");
+    cloudStatus({ key: "error", error: "LOCAL_SAVE_FAILED" });
     return false;
   }
 }
 function scheduleSave() {
+  localChangesPending = true;
+  renderSyncDetails();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(save, 350);
 }
@@ -27199,6 +27296,7 @@ $$("[data-variable]").forEach((button) => button.onclick = () => {
   log("variable_choice", { group, choices: clone(choices) });
 });
 function stopActivity() {
+  localChangesPending = false;
   bench.cancel();
   bench.reset();
   generation++;
@@ -27260,6 +27358,7 @@ function showLogin() {
   clearTeacherDetail();
   cloudRecords = null;
   teacherProfile = null;
+  $("#teacherRecordScope").value = "all";
   $("#teacherPassword").value = "";
   $("#teacherDialog").open && $("#teacherDialog").close();
   $("#main").hidden = true;
@@ -27269,6 +27368,7 @@ function showLogin() {
   updateEntryChoices();
   $("#assessmentImportStatus").hidden = true;
   if (!$("#loginDialog").open) $("#loginDialog").showModal();
+  cloudStatus(cloudState);
 }
 function showPhase(number) {
   if (!state || number > state.unlocked) return;
@@ -27450,7 +27550,12 @@ $$("[data-language]").forEach((b) => b.onclick = () => {
   setLanguage(language === "zh" ? "en" : "zh");
   relabel();
 });
-$("#retryCloud").onclick = () => cloud.flush().catch(() => toast("cloudError"));
+function retryCloudSave() {
+  if (state && !state.demo) save();
+  return cloud.flush().catch(() => toast("cloudError"));
+}
+$("#retryCloud").onclick = retryCloudSave;
+$("#loginRetryCloud").onclick = retryCloudSave;
 $("#retryFinalSync").onclick = () => cloud.flush().catch(() => toast("cloudError"));
 function currentPlate() {
   return state.plates[plateIndex];
@@ -27703,16 +27808,18 @@ function clearTeacherDetail() {
 }
 function renderTeacherDetail() {
   if (!selectedRecord) return;
+  const submitted = isSubmittedRecord(selectedRecord);
+  $("#teacherDetailTitle").textContent = t(submitted ? "teacherSubmittedReport" : "teacherCloudDraftReport");
   try {
     $("#teacherReport").innerHTML = renderReport(selectedRecord, language);
-    $("#teacherPDF").disabled = false;
+    $("#teacherPDF").disabled = !submitted;
   } catch {
     $("#teacherReport").textContent = t("teacherReportFailed");
     $("#teacherPDF").disabled = true;
   }
   $("#teacherDetail").hidden = false;
-  const version = submittedRecordVersion(selectedRecord);
-  $("#teacherRecordVersion").textContent = `${t("teacherCloudVersion")} ${version} \xB7 ${t("submittedTime")} ${updatedTime(selectedRecord.reflectionSubmittedAt || selectedRecord.submittedAt, language)} \xB7 ${t("recordId")} ${selectedRecord.id}`;
+  const version = submitted ? submittedRecordVersion(selectedRecord) : selectedRecord.version;
+  $("#teacherRecordVersion").textContent = `${t(submitted ? "teacherCloudVersion" : "teacherCloudDraftVersion")} ${version} \xB7 ${t(submitted ? "submittedTime" : "updated")} ${updatedTime(selectedRecord.reflectionSubmittedAt || selectedRecord.submittedAt || selectedRecord.savedAt, language)} \xB7 ${t("recordId")} ${selectedRecord.id}`;
   $("#teacherRecordVersion").dataset.submittedVersion = String(version);
   $("#teacherRecordVersion").dataset.recordId = selectedRecord.id;
 }
@@ -27749,19 +27856,22 @@ $("#exportExcel").onclick = async () => {
 function renderTeacherRows() {
   const status = $("#dashboardStatus");
   if (status.dataset.statusKey) setDashboardStatus(status.dataset.statusKey, status.dataset.statusCount === "" ? void 0 : Number(status.dataset.statusCount));
-  const rows = (cloudRecords || []).filter(isSubmittedRecord);
+  const saved = (cloudRecords || []).filter(isCloudStudentRecord), submitted = saved.filter(isSubmittedRecord), scope = $("#teacherRecordScope");
+  scope.disabled = cloudRecords === null;
+  $("#teacherCloudCounts").textContent = cloudRecords === null ? t("teacherCloudNotLoaded") : `${t("teacherCloudSavedCount")} ${saved.length} \xB7 ${t("teacherCloudSubmittedCount")} ${submitted.length} \xB7 ${t("teacherCloudDraftCount")} ${saved.length - submitted.length}`;
+  const rows = scope.value === "all" ? saved : submitted;
   $("#teacherRows").innerHTML = teacherRowsMarkup(rows, language);
   if (selectedRecord) {
     const latest = rows.find((r) => r.id === selectedRecord.id);
     if (latest) {
-      selectedRecord = submittedRecordView(latest);
+      selectedRecord = cloudRecordView(latest);
       renderTeacherDetail();
     } else clearTeacherDetail();
   }
   $$("[data-view]").forEach((button) => button.onclick = () => {
     if (!teacherProfile || cloudRecords === null) return;
-    const record = cloudRecords.find((r) => r.id === button.dataset.view);
-    selectedRecord = submittedRecordView(record);
+    const record = rows.find((r) => r.id === button.dataset.view);
+    selectedRecord = cloudRecordView(record);
     if (!selectedRecord) {
       clearTeacherDetail();
       return;
@@ -27773,6 +27883,7 @@ function renderTeacherRows() {
   $("#exportExcel").disabled = !CLOUD_ENDPOINT;
   $("#refreshCloud").disabled = !CLOUD_ENDPOINT;
 }
+$("#teacherRecordScope").onchange = renderTeacherRows;
 $("#teacherPDF").onclick = () => {
   if (teacherProfile && selectedRecord?.submittedAt) openSubmittedPrintReport(selectedRecord, language).catch(() => toast("teacherPrintFailed"));
 };

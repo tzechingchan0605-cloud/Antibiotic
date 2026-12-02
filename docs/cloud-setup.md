@@ -1,3 +1,7 @@
+> **2026-12-02 連線更新：** 擁有人已提供替代 VL4 `/exec`（見 `cloud-config.js`）。舊網址在測試裝置顯示 Google Drive 無法開啟，並非有效保存確認。現有安裝保留原 Apps Script 專案、原試算表及密碼；不要依下方「首次安裝」步驟另建或清空資料。新網址仍須指向原 VL4 資料，執行身分為擁有人、存取為任何人、允許網站來源 `https://tzechingchan0605-cloud.github.io`。本環境的 Google 網域連線受限；未聲稱已驗證正式 Google 儲存。
+>
+> **Connection update:** the owner supplied a replacement collector URL. Existing installations must keep the original project, spreadsheet and password; new-installation instructions below are not migration instructions. Verify owner execution, Anyone access and the exact website origin. Real Google storage remains unverified from this network-restricted environment.
+
 > **補交反思最新版本**：按擁有人要求，姓名／班別學號／電郵任一項配對即可補交，不需電郵驗證。沿用原試算表、專案、密碼及 /exec，依[更新指引](reflection-recovery.md)更新原部署即可，毋須 MailApp 授權。以下新建專案步驟只適用首次安裝，不用來搬移或清空現有學生資料。
 
 # VL4 專用 Google 雲端設定 / Dedicated VL4 Google cloud setup

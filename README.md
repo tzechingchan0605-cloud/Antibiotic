@@ -51,7 +51,7 @@ Existing compatible **VL4** records remain readable; VL2 transpiration data and 
 
 The supplied teacher email opens the dashboard only. Access to cloud class records additionally requires a password validated by the backend on every page of the read. Teacher demonstrations have a complete student workflow and PDF capability but are excluded from student persistence, telemetry, synchronization, exports and scoring.
 
-The teacher overview follows the VL2 seven-column layout: student name/email, class/student number, progress, observation accuracy, total active time, Hong Kong update time, and read-only learning report. Accuracy counts correct confirmed presence/diameter pairs using VL4’s existing ±1 mm rule (no zone requires 0 mm), up to twelve items for a complete inquiry; it is not an SPS total. Unconfirmed edits do not count. Active time is the saved sum across phases. Displaying, translating and opening records does not change stored answers or assessment. The teacher web table contains only cloud records with an inquiry submission; it never falls back to local records or unsubmitted drafts. Opening a report uses the already loaded version immediately, scrolls to its PDF control and hides unsubmitted reflection drafts. A failed refresh retains the last complete successful cloud read with a clear status; class Excel still requires a fresh complete read.
+The teacher overview follows the VL2 seven-column layout: student name/email, class/student number, progress, observation accuracy, total active time, Hong Kong update time, and read-only learning report. Accuracy counts correct confirmed presence/diameter pairs using VL4’s existing ±1 mm rule (no zone requires 0 mm), up to twelve items for a complete inquiry; it is not an SPS total. Unconfirmed edits do not count. Active time is the saved sum across phases. Displaying, translating and opening records does not change stored answers or assessment. The teacher web table shows all cloud-saved student inquiries, including unsubmitted progress, with a submitted-only filter. It never falls back to local records. Opening a report uses the already loaded version immediately, scrolls to its PDF control and hides unsubmitted reflection drafts. A failed refresh retains the last complete successful cloud read with a clear status; class Excel still requires a fresh complete read.
 
 The dashboard provides class-cloud Excel export only; local Excel export and JSON import have been removed. Existing local records and automatic cloud queues are retained. Class export reloads all cloud pages first. A failed read blocks class export rather than substituting partial/local records. Genuine `.xlsx` files always use Traditional Chinese and include six worksheets for current records: student answers; readings/calculations; teacher scoring; rubric; operation events; design images. Mixed-version exports add separate R2/R3/R4 scoring sheets and retain legacy chart and question evidence. Images, original/latest evidence, formulas, validation, category colours, frozen headings and filters are included.
 
@@ -59,11 +59,21 @@ The current R4 rubric totals **29 points** (reflection has 8 marks and no longer
 
 ## Latest cloud records and recovery
 
-Teacher View opens the last successfully loaded submitted cloud record without a second network request. Refresh alone fetches updates and rebinds an open report; late replies cannot restore older data. No local/unsubmitted rows are shown. Unsubmitted reflection drafts are removed from display copies only, and source data remain unchanged. The report and PDF identify the submitted version, timestamps and inquiry ID. Teacher PDF saving works for submitted inquiries even while reflection is pending; the student PDF gate still requires a submitted reflection. Use the browser print window’s Save as PDF option, following the same filename and layout as the student report.
+Teacher View opens the last successfully loaded cloud record without a second network request. Refresh alone fetches updates and rebinds an open report; late replies cannot restore older data. The default view includes cloud-saved unsubmitted inquiries; the submitted-only filter hides them. No live local student records are read. Unsubmitted reflection drafts are removed from display copies only, and source data remain unchanged. The report and PDF identify the submitted version, timestamps and inquiry ID. Teacher PDF saving works for submitted inquiries even while reflection is pending; the student PDF gate still requires a submitted reflection. Use the browser print window’s Save as PDF option, following the same filename and layout as the student report.
 
 Inquiry submissions carry `inquirySaveVersion`, and final reflection records carry `finalSaveVersion`. The large completion heading says successfully submitted only after cloud acknowledgment of that inquiry/version; an unacknowledged local save is labelled pending and can be retried. The final-answer cloud notice requires a matching inquiry/version acknowledgment; completing the learning task alone does not establish a cloud save. Local retry recovery checks existing records/current/backups/queue without rewriting original answers. Separate failed records no longer block each other; timed-out transports reconnect. A failed secondary cache does not prevent queuing an already durable record, and submission does not lock as successful when primary local saving fails.
 
 See [record recovery](docs/record-recovery.md) for safe original-browser retry and a read-only XLSX recovery tool. Actual student recovery requires the real cloud data or original collector workbook; test fixtures are not recovered student records.
+
+## Collector connection update — 2 December 2026
+
+The owner’s screenshot showed the old `/exec` opening a Google Drive “cannot open this file” error page; the test device reported pending/failed synchronization. `cloud-config.js` now uses the replacement `/exec` supplied by the owner. This changes only the collector URL, never the VL4 module, storage keys, original answer records, spreadsheet configuration or passwords. Existing device backups are retried by their original inquiry IDs; acknowledgments from the previous URL do not establish a save at the new URL.
+
+The save/read workflow follows the inspected current VL1/VL2/VL3 reference sources: automatic local backup and cloud saving, Google’s embedded RPC transport, retry from the login page, and teacher visibility of saved progress before submission. The Google bootstrap frame remains rendered outside the viewport as in VL2, rather than using `display:none`. VL4 retains its own compatible collector protocol and complete paginated teacher reads. Connection-wide failures stop one retry cycle promptly rather than repeating a 45-second timeout for every queued inquiry. Record-specific conflicts still allow other records to save.
+
+Student status now identifies the current inquiry/version and distinguishes new edits from acknowledged saves. Errors show a safe error code and specific connection/setup/storage advice, never payloads or passwords. A read-only link opens the configured collector for checking. At login, **重試同步 / Retry sync** recovers existing queued answers without creating a new inquiry or requiring answers again. Teachers can inspect **all cloud-saved records** (default) or **submitted inquiries only**; drafts are labelled and include their saved version/time. Submitted report PDF and fresh full-class XLSX workflows remain available.
+
+The syllabus workflow notes are updated. No question, syllabus learning target, rubric, XLSX formula or grading maximum changes are needed for this connection/display repair. R4 remains 29 points and WS remains 24 points. Recovery stays disabled. Automated tests never write synthetic records to production. The current environment cannot connect to Google Apps Script because of its network policy, so successful live Google saving must still be checked on the original test device. Retain browser site data until its same-ID upload is acknowledged and reread by the teacher.
 
 ## Missing-reflection submission without verification codes
 
@@ -81,7 +91,7 @@ Teacher-marked XLSX import still requires the teacher password and uses original
 
 **The frontend uses its own VL4 Apps Script deployment in `cloud-config.js`.** Cloud class reads still require the teacher password and a complete paginated read. Automated tests substitute an isolated collector and never write to the live student endpoint; this is not a claim that live collector permissions or existing student data have been audited.
 
-Follow the [Chinese/English deployment instructions](docs/cloud-setup.md). Create a new VL4 spreadsheet and Apps Script deployment, privately set `SPREADSHEET_ID`, `SETUP_TEACHER_PASSWORD` and exact `ALLOWED_APP_ORIGINS`, run initialization, and put the new `/exec` URL in `cloud-config.js`. Never send the teacher password in chat or put it in frontend code. **Production deployment permissions and real cross-device collection require the owner’s separate verification; isolated tests do not establish their health.**
+Follow the [Chinese/English deployment instructions](docs/cloud-setup.md). Existing installations must retain the original VL4 spreadsheet and project. For first installation only, privately set `SPREADSHEET_ID`, `SETUP_TEACHER_PASSWORD` and exact `ALLOWED_APP_ORIGINS`, run initialization, and put the new `/exec` URL in `cloud-config.js`. Never send the teacher password in chat or put it in frontend code. **Production deployment permissions and real cross-device collection require the owner’s separate verification; isolated tests do not establish their health.**
 
 ## Tests and evidence
 
@@ -107,15 +117,15 @@ VL仍先探究，提交後揭示學習重點／反思，反思提交才解鎖學
 新探究保留analysisVersion2，使用rubricVersion4及taskVersion VL4-reflection-no-citation-6；最後題刪除引用讀數／數據要求，首範疇改評樣本判斷，其餘選擇、繁殖、遺傳及比例／效果機制不變。反思8分、總29分不變。舊R3／29、R2／23及歷史32分保留當時規準與獨立評分表。R3／R4六人工欄只接受整數，公式拒絕無效貼入；空白待評、0已評零分。紙本有作答機會的24分不能直接與VL29分換算。**舊下載Excel不會自動更新，須重新匯出**，先保存已評版本。
 
 <!-- paper-summary:start -->
-WS4 v12 · 1a0cc9fddfd4
+WS4 v12 · 69a0af968ccc
 
 | 教材 | 頁數（中／英） | 繁中 | English |
 | --- | ---: | --- | --- |
-| 完整學生 PDF | 4 | [下載](paperwork/generated/VL4_studentPDF_zh_v12_1a0cc9fddfd4.pdf) | [Download](paperwork/generated/VL4_studentPDF_en_v12_1a0cc9fddfd4.pdf) |
-| 完整學生 Word | 4 | [下載](paperwork/generated/VL4_studentWord_zh_v12_1a0cc9fddfd4.docx) | [Download](paperwork/generated/VL4_studentWord_en_v12_1a0cc9fddfd4.docx) |
-| 完整連答案 PDF | 4 | [下載](paperwork/generated/VL4_answersPDF_zh_v12_1a0cc9fddfd4.pdf) | [Download](paperwork/generated/VL4_answersPDF_en_v12_1a0cc9fddfd4.pdf) |
-| 完整連答案 Word | 4 | [下載](paperwork/generated/VL4_answersWord_zh_v12_1a0cc9fddfd4.docx) | [Download](paperwork/generated/VL4_answersWord_en_v12_1a0cc9fddfd4.docx) |
-| D 教師指引、配對及評分 | 4 | [下載](paperwork/generated/VL4_D_zh_v12_1a0cc9fddfd4.pdf) | [Download](paperwork/generated/VL4_D_en_v12_1a0cc9fddfd4.pdf) |
+| 完整學生 PDF | 4 | [下載](paperwork/generated/VL4_studentPDF_zh_v12_69a0af968ccc.pdf) | [Download](paperwork/generated/VL4_studentPDF_en_v12_69a0af968ccc.pdf) |
+| 完整學生 Word | 4 | [下載](paperwork/generated/VL4_studentWord_zh_v12_69a0af968ccc.docx) | [Download](paperwork/generated/VL4_studentWord_en_v12_69a0af968ccc.docx) |
+| 完整連答案 PDF | 4 | [下載](paperwork/generated/VL4_answersPDF_zh_v12_69a0af968ccc.pdf) | [Download](paperwork/generated/VL4_answersPDF_en_v12_69a0af968ccc.pdf) |
+| 完整連答案 Word | 4 | [下載](paperwork/generated/VL4_answersWord_zh_v12_69a0af968ccc.docx) | [Download](paperwork/generated/VL4_answersWord_en_v12_69a0af968ccc.docx) |
+| D 教師指引、配對及評分 | 4 | [下載](paperwork/generated/VL4_D_zh_v12_69a0af968ccc.pdf) | [Download](paperwork/generated/VL4_D_en_v12_69a0af968ccc.pdf) |
 <!-- paper-summary:end -->
 
 見[生成與部署](paperwork/README.md)、[教學大綱](SYLLABUS.md)、[評分與版本](docs/rubric.md)。教材預覽／下載不改學生答案、圖像、事件、計時、雲端佇列或Excel。不新增Apps Script。

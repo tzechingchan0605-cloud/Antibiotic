@@ -100,9 +100,14 @@ export function createCloudBridge(endpoint, options = {}) {
       readyReject = reject;
       hostWindow.addEventListener('message', onMessage);
       frame = doc.createElement('iframe');
-      frame.hidden = true;
+      // Keep Google's bootstrap frame rendered, as in VL2, including on Safari.
+      // It stays outside the viewport and never captures input.
+      frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:320px;height:240px;border:0;pointer-events:none;';
+      frame.setAttribute?.('aria-hidden','true');
+      frame.tabIndex = -1;
       frame.title = 'VL4 cloud transport';
       frame.referrerPolicy = 'no-referrer';
+      frame.onerror = () => reject(new Error('CLOUD_BRIDGE_LOAD_FAILED'));
       const url = new URL(endpoint);
       url.searchParams.set('parentOrigin', hostWindow.location.origin);
       url.searchParams.set('channel', channel);

@@ -1,5 +1,6 @@
+import {publicSyncError,syncErrorMessageKey} from './sync-messages.js';
 import {REFLECTION_RECOVERY_ENABLED} from './ui-config.js';
-import {submittedRecordView,isSubmittedRecord,submittedRecordVersion} from './submission-view.js';
+import {cloudRecordView,isCloudStudentRecord,isSubmittedRecord,submittedRecordVersion} from './submission-view.js';
 import {createReflectionRecovery} from './reflection-recovery.js';
 import {readTeacherAssessments} from './assessment-import.js';
 import {teacherRowsMarkup,updatedTime} from './teacher-dashboard.js';
@@ -51,12 +52,29 @@ const colonyMeaning=$('#colonyMeaning')||$('[data-i18n="colonyRemark"]');
 if(colonyMeaning)colonyMeaning.hidden=historyCaptionKey==='historyCaption';
 translate();
 let state=null,plateIndex=0,tool=null,drawTool='pencil',gesture=null,drawing=false,drawn=false,animation=null,saveTimer=null,generation=0;
-let teacherReadRequest=0;
+let teacherReadRequest=0,localChangesPending=false;
 let teacherProfile=null,teacherPassword='',cloudRecords=null,selectedRecord=null,showCoverage=true,zoom=false,ruler={x:60,y:350},lastTime=performance.now(),cloudState={key:'unconfigured'};
 const paperwork=createPaperworkPanel({host:$('#teacherDialog'),isAuthorised:()=>isTeacher(teacherProfile)&&$('#teacherDialog').open,getLanguage:()=>language});
 const damaged=new Set();
 function readRecords(){try{const rows=JSON.parse(localStorage.getItem(KEYS.records)||'[]');if(!Array.isArray(rows))throw Error();return rows;}catch{damaged.add(KEYS.records);$('#localStatus').textContent=t('storageError');return [];}}
-function cloudStatus(status){cloudState=status;const key={unconfigured:'cloudUnconfigured',pending:'cloudPending',syncing:'cloudSyncing',synced:'cloudSynced',error:'cloudError'}[status.key]||'cloudError';for(const id of ['cloudStatus','loginCloudStatus']){$('#'+id).textContent=t(key);$('#'+id).dataset.state=status.key;}$('#retryCloud').hidden=!CLOUD_ENDPOINT;renderFinalCloudStatus();}
+function cloudStatus(status){
+ cloudState=status;const key={unconfigured:'cloudUnconfigured',pending:'cloudPending',syncing:'cloudSyncing',synced:'cloudSynced',error:'cloudError'}[status.key]||'cloudError';
+ for(const id of ['cloudStatus','loginCloudStatus']){$('#'+id).textContent=t(status.key==='pending'&&!state&&!status.pendingCount?'cloudReadyToSave':key);$('#'+id).dataset.state=status.key;}
+ $('#retryCloud').hidden=!CLOUD_ENDPOINT;renderSyncDetails();renderFinalCloudStatus();
+}
+function renderSyncDetails(){
+ const failed=cloudState.key==='error',code=publicSyncError(cloudState.error);
+ for(const id of ['cloudErrorDetail','loginCloudErrorDetail']){const el=$('#'+id);if(el){el.hidden=!failed;el.textContent=failed?`${t(syncErrorMessageKey(code))} ${t('cloudErrorCode')} ${code}`:'';el.dataset.code=failed?code:'';}}
+ for(const id of ['cloudEndpointCheck','loginCloudEndpointCheck']){const el=$('#'+id);if(el){el.hidden=!failed||!CLOUD_ENDPOINT;el.href=CLOUD_ENDPOINT;}}
+ if($('#loginRetryCloud'))$('#loginRetryCloud').hidden=!CLOUD_ENDPOINT||!(failed||cloudState.pendingCount);
+ const receipt=$('#cloudRecordReceipt');if(!receipt)return;receipt.hidden=!state;
+ if(!state)return;
+ if(state.demo){receipt.textContent=t('demoCloudNotSaved');receipt.dataset.state='demo';return;}
+ const confirmed=!localChangesPending&&cloud.isConfirmed(state);
+ receipt.dataset.state=confirmed?'synced':'pending';receipt.dataset.recordId=state.id;receipt.dataset.version=String(state.version);
+ receipt.textContent=t(confirmed?'cloudCurrentSaved':localChangesPending?'cloudCurrentEditing':'cloudCurrentPending')+` · ${t('recordId')} ${state.id}`+(localChangesPending?'':` · ${t('cloudSavedVersion')} ${state.version}`);
+}
+
 const cloud=createCloudSync({endpoint:CLOUD_ENDPOINT,status:cloudStatus});
 const reflectionRecovery=createReflectionRecovery({host:$('#reflectionRecovery'),cloud,getLanguage:()=>language,onLanguageChange:()=>relabel(),onClose:()=>{$('#loginForm').hidden=false;}});
 function entryProfile(){return {name:$('#profileName').value.trim(),className:$('#profileClass').value.trim(),email:$('#profileEmail').value.trim().toLowerCase()};}
@@ -73,7 +91,7 @@ function guide(key,target){
 function answerTarget(id){return id==='assumptions'?$('#assumptionFields'):$('#'+id);}
 function settleTime(){const n=performance.now();if(state&&!state.demo&&!state.reflectionSubmittedAt&&!document.hidden)state.timing[state.phase]+=Math.max(0,n-lastTime)/1000;lastTime=n;}
 function save(){
- clearTimeout(saveTimer);if(!state||state.demo)return !!state?.demo;settleTime();
+ clearTimeout(saveTimer);saveTimer=null;if(!state||state.demo)return !!state?.demo;settleTime();
  try{
   if(damaged.has(KEYS.records))throw Error();const rows=readRecords();if(damaged.has(KEYS.records))throw Error();
   state.version++;state.savedAt=nowISO();const copy=clone(state),i=rows.findIndex(r=>r.id===state.id);
@@ -82,10 +100,10 @@ function save(){
   // A failed secondary cache must not prevent the durable record being queued.
   let cacheSaved=true;try{localStorage.setItem(KEYS.current,JSON.stringify(copy));}catch{cacheSaved=false;}
   $('#localStatus').textContent=t(cacheSaved?'localSaved':'localBackupLimited');
-  cloud.enqueue(copy).catch(()=>cloudStatus({key:'error'}));return true;
- }catch{$('#localStatus').textContent=t('storageError');toast('storageError');return false;}
+  localChangesPending=false;cloud.enqueue(copy).catch(error=>cloudStatus({key:'error',error:error.message}));return true;
+ }catch{localChangesPending=true;$('#localStatus').textContent=t('storageError');toast('storageError');cloudStatus({key:'error',error:'LOCAL_SAVE_FAILED'});return false;}
 }
-function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(save,350);}
+function scheduleSave(){localChangesPending=true;renderSyncDetails();clearTimeout(saveTimer);saveTimer=setTimeout(save,350);}
 function log(type,details={}){if(!state||state.demo)return;state.events.push({type,details:clone(details),phase:state.phase,at:nowISO()});}
 function recordAnswer(id,value){if(!state||(state.submittedAt&&id!=='reflection')||(id==='reflection'&&state.reflectionSubmittedAt))return;const old=state.answers[id];state.answers[id]=value;if(state.original&&JSON.stringify(old)!==JSON.stringify(value))log('answer_revision',{field:id,previous:old??'',next:value});if(id==='designDescription'){state.design.saved=false;$('#designStatus').textContent='';}scheduleSave();}
 $$('[data-field][data-scope="answer"]').forEach(el=>{el.addEventListener(el.tagName==='SELECT'||el.type==='radio'?'change':'input',()=>recordAnswer(el.dataset.field,el.value));});
@@ -101,10 +119,10 @@ $$('[data-variable]').forEach(button=>button.onclick=()=>{
  recordAnswer(group,choices);button.classList.toggle('selected',choices.includes(value));button.setAttribute('aria-pressed',String(choices.includes(value)));
  log('variable_choice',{group,choices:clone(choices)});
 });
-function stopActivity(){bench.cancel();bench.reset();generation++;if(animation)cancelAnimationFrame(animation);animation=null;clearTimeout(saveTimer);gesture=null;drawing=false;tool=null;plateIndex=0;ruler={x:60,y:350};showCoverage=true;zoom=false;drawn=false;$('#setupCanvas').getContext('2d').clearRect(0,0,1000,400);}
+function stopActivity(){localChangesPending=false;bench.cancel();bench.reset();generation++;if(animation)cancelAnimationFrame(animation);animation=null;clearTimeout(saveTimer);gesture=null;drawing=false;tool=null;plateIndex=0;ruler={x:60,y:350};showCoverage=true;zoom=false;drawn=false;$('#setupCanvas').getContext('2d').clearRect(0,0,1000,400);}
 function clearForms(){for(const el of $$('main input, main textarea, main select')){if(el.type==='checkbox'||el.type==='radio')el.checked=el.id==='showCoverage';else if(el.type!=='file')el.value=el.id==='rulerSample'?'X':'';el.disabled=false;}$$('main button').forEach(b=>b.disabled=false);$$('[data-variable]').forEach(b=>{b.classList.remove('selected');b.setAttribute('aria-pressed','false');});refreshLargestPrediction();$('#designStatus').textContent='';$('#measurementStatus').textContent='';$('#learningSection').hidden=true;$('#submitActions').hidden=false;$('#submitDialog').open&&$('#submitDialog').close();}
 function begin(profile,demo=false){save();stopActivity();clearForms();state=freshRecord(profile,demo);lastTime=performance.now();$('#main').hidden=false;$('#studentName').textContent=profile.name;$('#demoBanner').hidden=!demo;$('#teacherBack').hidden=!demo;$('#loginDialog').open&&$('#loginDialog').close();$('#teacherDialog').open&&$('#teacherDialog').close();showPhase(1);layoutHistoryLabels();save();}
-function showLogin(){reflectionRecovery.close();$('#loginForm').hidden=false;paperwork.close();save();stopActivity();state=null;teacherPassword='';clearTeacherDetail();cloudRecords=null;teacherProfile=null;$('#teacherPassword').value='';$('#teacherDialog').open&&$('#teacherDialog').close();$('#main').hidden=true;$('#studentName').textContent='';$('#teacherBack').hidden=true;$('#loginForm').reset();updateEntryChoices();$('#assessmentImportStatus').hidden=true;if(!$('#loginDialog').open)$('#loginDialog').showModal();}
+function showLogin(){reflectionRecovery.close();$('#loginForm').hidden=false;paperwork.close();save();stopActivity();state=null;teacherPassword='';clearTeacherDetail();cloudRecords=null;teacherProfile=null;$('#teacherRecordScope').value='all';$('#teacherPassword').value='';$('#teacherDialog').open&&$('#teacherDialog').close();$('#main').hidden=true;$('#studentName').textContent='';$('#teacherBack').hidden=true;$('#loginForm').reset();updateEntryChoices();$('#assessmentImportStatus').hidden=true;if(!$('#loginDialog').open)$('#loginDialog').showModal();cloudStatus(cloudState);}
 function showPhase(number){if(!state||number>state.unlocked)return;if(number!==3)bench.cancel();settleTime();state.phase=number;$$('.phase').forEach(el=>el.hidden=el.id!==`phase-${number}`);$$('[data-phase]').forEach(b=>{const n=Number(b.dataset.phase);b.disabled=n>state.unlocked;b.classList.toggle('active',n===number);b.classList.toggle('done',n<number);if(n===number)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});if(number===3)renderBench();if(number===4){renderSummary();}save();$('#phase-'+number+' h2').focus({preventScroll:true});}
 $$('[data-phase]').forEach(b=>b.onclick=()=>showPhase(Number(b.dataset.phase)));
 $$('[data-back]').forEach(b=>b.onclick=()=>showPhase(Number(b.dataset.back)));
@@ -133,7 +151,8 @@ $('#loginForm').onsubmit=e=>{e.preventDefault();if(!e.target.reportValidity())re
 $('#accountButton').onclick=showLogin;$('#newInquiry').onclick=showLogin;
 function relabel(){reflectionRecovery.refresh();paperwork.refresh();translate();cloudStatus(cloudState);if(state){if(state.phase===3){renderBench(false);}if(state.phase===4){renderSummary();}if(state.submittedAt)renderLearning();}if($('#teacherDialog').open){renderTeacherRows();if(selectedRecord)renderTeacherDetail();}$('#rotateLeft').setAttribute('aria-label',`${t('rotate')} ↶`);$('#rotateRight').setAttribute('aria-label',`${t('rotate')} ↷`);$('#rulerLeft').setAttribute('aria-label',`${t('rulerMove')} ←`);$('#rulerRight').setAttribute('aria-label',`${t('rulerMove')} →`);}
 $$('[data-language]').forEach(b=>b.onclick=()=>{setLanguage(language==='zh'?'en':'zh');relabel();});
-$('#retryCloud').onclick=()=>cloud.flush().catch(()=>toast('cloudError'));
+function retryCloudSave(){if(state&&!state.demo)save();return cloud.flush().catch(()=>toast('cloudError'));}
+$('#retryCloud').onclick=retryCloudSave;$('#loginRetryCloud').onclick=retryCloudSave;
 $('#retryFinalSync').onclick=()=>cloud.flush().catch(()=>toast('cloudError'));
 
 function currentPlate(){return state.plates[plateIndex];}
@@ -226,11 +245,12 @@ $('#teacherDemo').onclick=()=>{paperwork.close();begin(teacherProfile,true);};
 function clearTeacherDetail(){selectedRecord=null;$('#teacherDetail').hidden=true;$('#teacherReport').innerHTML='';$('#teacherRecordVersion').textContent='';delete $('#teacherRecordVersion').dataset.recordId;delete $('#teacherRecordVersion').dataset.submittedVersion;}
 function renderTeacherDetail(){
  if(!selectedRecord)return;
- try{$('#teacherReport').innerHTML=renderReport(selectedRecord,language);$('#teacherPDF').disabled=false;}
+ const submitted=isSubmittedRecord(selectedRecord);$('#teacherDetailTitle').textContent=t(submitted?'teacherSubmittedReport':'teacherCloudDraftReport');
+ try{$('#teacherReport').innerHTML=renderReport(selectedRecord,language);$('#teacherPDF').disabled=!submitted;}
  catch{$('#teacherReport').textContent=t('teacherReportFailed');$('#teacherPDF').disabled=true;}
  $('#teacherDetail').hidden=false;
- const version=submittedRecordVersion(selectedRecord);
- $('#teacherRecordVersion').textContent=`${t('teacherCloudVersion')} ${version} · ${t('submittedTime')} ${updatedTime(selectedRecord.reflectionSubmittedAt||selectedRecord.submittedAt,language)} · ${t('recordId')} ${selectedRecord.id}`;
+ const version=submitted?submittedRecordVersion(selectedRecord):selectedRecord.version;
+ $('#teacherRecordVersion').textContent=`${t(submitted?'teacherCloudVersion':'teacherCloudDraftVersion')} ${version} · ${t(submitted?'submittedTime':'updated')} ${updatedTime(selectedRecord.reflectionSubmittedAt||selectedRecord.submittedAt||selectedRecord.savedAt,language)} · ${t('recordId')} ${selectedRecord.id}`;
  $('#teacherRecordVersion').dataset.submittedVersion=String(version);$('#teacherRecordVersion').dataset.recordId=selectedRecord.id;
 }
 
@@ -251,15 +271,18 @@ $('#refreshCloud').onclick=()=>readClass().catch(()=>{});
 $('#exportExcel').onclick=async()=>{try{const rows=await readClass();if(rows)await downloadWorkbook(rows);}catch{setDashboardStatus(cloudRecords===null?'cloudReadFailed':'cloudReadFailedRetained');}};
 function renderTeacherRows(){
  const status=$('#dashboardStatus');if(status.dataset.statusKey)setDashboardStatus(status.dataset.statusKey,status.dataset.statusCount===''?undefined:Number(status.dataset.statusCount));
- const rows=(cloudRecords||[]).filter(isSubmittedRecord);$('#teacherRows').innerHTML=teacherRowsMarkup(rows,language);
- if(selectedRecord){const latest=rows.find(r=>r.id===selectedRecord.id);if(latest){selectedRecord=submittedRecordView(latest);renderTeacherDetail();}else clearTeacherDetail();}
+ const saved=(cloudRecords||[]).filter(isCloudStudentRecord),submitted=saved.filter(isSubmittedRecord),scope=$('#teacherRecordScope');scope.disabled=cloudRecords===null;
+ $('#teacherCloudCounts').textContent=cloudRecords===null?t('teacherCloudNotLoaded'):`${t('teacherCloudSavedCount')} ${saved.length} · ${t('teacherCloudSubmittedCount')} ${submitted.length} · ${t('teacherCloudDraftCount')} ${saved.length-submitted.length}`;
+ const rows=scope.value==='all'?saved:submitted;$('#teacherRows').innerHTML=teacherRowsMarkup(rows,language);
+ if(selectedRecord){const latest=rows.find(r=>r.id===selectedRecord.id);if(latest){selectedRecord=cloudRecordView(latest);renderTeacherDetail();}else clearTeacherDetail();}
  $$('[data-view]').forEach(button=>button.onclick=()=>{
   if(!teacherProfile||cloudRecords===null)return;
-  const record=cloudRecords.find(r=>r.id===button.dataset.view);selectedRecord=submittedRecordView(record);if(!selectedRecord){clearTeacherDetail();return;}
+  const record=rows.find(r=>r.id===button.dataset.view);selectedRecord=cloudRecordView(record);if(!selectedRecord){clearTeacherDetail();return;}
   renderTeacherDetail();$('#teacherDetailTitle').focus({preventScroll:true});$('#teacherDetail').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});
  });
  $('#exportExcel').disabled=!CLOUD_ENDPOINT;$('#refreshCloud').disabled=!CLOUD_ENDPOINT;
 }
+$('#teacherRecordScope').onchange=renderTeacherRows;
 $('#teacherPDF').onclick=()=>{if(teacherProfile&&selectedRecord?.submittedAt)openSubmittedPrintReport(selectedRecord,language).catch(()=>toast('teacherPrintFailed'));};
 
 window.addEventListener('beforeunload',e=>{if(!state||state.demo)return;save();e.preventDefault();e.returnValue='';});

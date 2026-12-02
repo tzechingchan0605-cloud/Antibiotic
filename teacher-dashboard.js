@@ -33,7 +33,7 @@ export function teacherRowsMarkup(records,language='zh'){
   const profile=record.profile||{},accuracy=observationAccuracy(record);
   const status=record.reflectionSubmittedAt?'complete':record.submittedAt?'reflection':'in-progress';
   const phase=Number.isInteger(record.phase)&&record.phase>=1&&record.phase<=4?record.phase:1;
-  const progress=record.reflectionSubmittedAt?tr('teacherComplete'):record.submittedAt?tr('teacherReflection'):`${tr('teacherPhase')} ${phase}`;
+  const progress=record.reflectionSubmittedAt?tr('teacherComplete'):record.submittedAt?tr('teacherReflection'):`${tr('teacherCloudDraftCount')} · ${tr('teacherPhase')} ${phase}`;
   return `<tr><td><strong>${esc(profile.name||'—')}</strong><small>${esc(profile.email||'—')}</small></td><td>${esc(profile.className||profile.classInfo||'—')}</td><td><span class="teacher-progress ${status}">${esc(progress)}</span></td><td class="teacher-accuracy">${accuracy.correct} / ${accuracy.total}</td><td class="teacher-duration">${esc(activeDuration(record,language))}</td><td class="teacher-updated">${esc(updatedTime(record.savedAt,language))}</td><td><button class="secondary teacher-view" data-view="${esc(record.id)}" aria-label="${esc(tr('viewRecord')+' '+(profile.name||''))}" title="${esc(tr('recordId')+': '+record.id)}">${esc(tr('viewRecord'))}</button></td></tr>`;
  }).join('');
 }

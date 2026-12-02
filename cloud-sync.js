@@ -2,6 +2,9 @@ import { CLOUD_ENDPOINT, MODULE_ID, CLOUD_QUEUE_KEY, CLOUD_BACKUP_KEY, CLOUD_CON
 import { createCloudBridge } from './cloud-bridge.js';
 import {KEYS} from './model.js';
 
+const CONNECTION_FAILURES = new Set(['CLOUD_BRIDGE_TIMEOUT', 'CLOUD_REQUEST_TIMEOUT',
+  'CLOUD_SEND_FAILED', 'CLOUD_BRIDGE_RECONNECTED', 'CLOUD_BRIDGE_LOAD_FAILED']);
+
 export function isStudentRecord(record) {
   return Boolean(record && record.schemaVersion === 1 && record.moduleId === MODULE_ID &&
     typeof record.id === 'string' && /^[A-Za-z0-9_-]{8,120}$/.test(record.id) &&
@@ -170,7 +173,12 @@ export function createCloudSync({ endpoint = CLOUD_ENDPOINT, storage = globalThi
           persist(CLOUD_CONFIRMATION_KEY, confirmations);
           const latest = readQueue().filter(item => item.id !== record.id || item.version > version);
           persist(CLOUD_QUEUE_KEY, latest);failed.delete(record.id);confirmedCount++;
-        }catch(error){failed.set(record.id,{version:record.version,error});}
+        }catch(error){
+          // Reconnecting for every queued inquiry only repeats the same outage.
+          // Keep the remaining queue intact for the next connection attempt.
+          if(CONNECTION_FAILURES.has(error.message))throw error;
+          failed.set(record.id,{version:record.version,error});
+        }
       }
       const remaining=readQueue();
       const unresolved=[...failed].find(([id])=>remaining.some(item=>item.id===id));

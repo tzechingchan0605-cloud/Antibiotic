@@ -620,3 +620,8 @@ dialog::backdrop { background: #17392dcc; backdrop-filter: blur(5px); }
 #teacherDetail { margin-top: 24px; border-top: 2px solid #bddbd5; padding-top: 20px; scroll-margin-top: 12px; }
 #teacherDetailTitle { font-size: 22px; color: #087b78; }
 #completionHeading[data-state="pending"] { color: #8a4f16; }
+
+#cloudRecordReceipt, #cloudErrorDetail, #loginCloudErrorDetail { overflow-wrap: anywhere; }
+#cloudRecordReceipt[data-state="synced"] { border-color: #abd4c6; color: #16654e; }
+#cloudErrorDetail, #loginCloudErrorDetail { color: #9c3528; border-color: #dfb0a8; background: #fff0ea; }
+#cloudEndpointCheck, #loginCloudEndpointCheck { display: inline-block; margin-top: 8px; }

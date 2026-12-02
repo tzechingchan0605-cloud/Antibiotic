@@ -62,7 +62,7 @@ async function installIsolatedRoutes(context, service, bundle) {
       return;
     }
     if (url.pathname === new URL(ENDPOINT).pathname) {
-      await route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: bridgeHTML(url) });
+      await route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: service.bridgeUnavailable ? '<!doctype html><meta charset="utf-8"><h1>Google 雲端硬碟</h1><p>抱歉，現時無法開啟該檔案。</p>' : bridgeHTML(url) });
       return;
     }
     if (url.pathname !== '/vl4-isolated-api' || request.method() !== 'POST') {

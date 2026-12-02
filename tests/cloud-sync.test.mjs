@@ -188,7 +188,7 @@ test('bridge pins origin, window, channel and request ID before accepting replie
     addEventListener: (name, callback) => listeners.set(name, callback),
     removeEventListener: name => listeners.delete(name) };
   const document = { body: { appendChild() {} }, createElement: () =>
-    (frame = { contentWindow: frameWindow, remove() {} }) };
+    (frame = { style:{},contentWindow: frameWindow, remove() {} }) };
   const bridge = createCloudBridge(endpoint, { window: hostWindow, document, timeoutMs: 1000 });
   const resultPromise = bridge.save(record());
   const params = new URL(frame.src).searchParams;
@@ -329,7 +329,7 @@ test('recovery preserves corrupt source data and refuses ambiguous equal-version
 
 test('a timed-out bridge reconnects so a restored network can save without reloading',async()=>{
  const listeners=new Map(),posted=[];let frame,frameCount=0;const host={location:{origin:'https://vl4.example.edu'},addEventListener:(n,f)=>listeners.set(n,f),removeEventListener:n=>listeners.delete(n)};
- const document={body:{appendChild(){}},createElement:()=>{const window={parent:null};window.parent=window;frame={contentWindow:window,remove(){}};frameCount++;return frame;}};
+ const document={body:{appendChild(){}},createElement:()=>{const window={parent:null};window.parent=window;frame={style:{},contentWindow:window,remove(){}};frameCount++;return frame;}};
  const bridge=createCloudBridge(endpoint,{window:host,document,timeoutMs:25});
  function ready(){const params=new URL(frame.src).searchParams;const source={parent:frame.contentWindow,postMessage:(message)=>posted.push({message,source})};listeners.get('message')({source,origin:'https://trusted-script.googleusercontent.com',data:{type:'VL4_READY',moduleId:MODULE_ID,channel:params.get('channel'),requestId:params.get('requestId')}});return source;}
  const failed=assert.rejects(bridge.save(record()),/CLOUD_REQUEST_TIMEOUT/);ready();await failed;const retry=bridge.save(record());const source=ready();await setImmediate();assert.equal(frameCount,2);const request=posted.at(-1).message;listeners.get('message')({source,origin:'https://trusted-script.googleusercontent.com',data:{type:'VL4_RESPONSE',moduleId:MODULE_ID,channel:request.channel,requestId:request.requestId,ok:true,result:ack(record())}});assert.equal((await retry).saved,true);bridge.dispose();
