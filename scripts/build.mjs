@@ -30,13 +30,3 @@ for (const stylesheet of ['styles.css', 'bench.css']) {
 }
 await writeFile(indexPath, updated);
 console.log(`Built ${filename}`);
-
-// Independent read-only live probe: never imports the student app or cloud queue.
-await build({absWorkingDir:root,entryPoints:['cloud-live-check.js'],bundle:true,platform:'browser',format:'esm',outfile:'cloud-live-check.bundle.js'});
-const probeBytes=await readFile(resolve(root,'cloud-live-check.bundle.js'));
-const probeVersion=createHash('sha256').update(probeBytes).digest('hex').slice(0,12);
-const probeName=`cloud-live-check.bundle.${probeVersion}.js`;
-await writeFile(resolve(root,probeName),probeBytes);
-const probeHTML=resolve(root,'cloud-live-check.html');
-await writeFile(probeHTML,(await readFile(probeHTML,'utf8')).replace(/src="\.\/cloud-live-check\.bundle(?:\.[a-f0-9]{12})?\.js"/,`src="./${probeName}"`));
-console.log(`Built ${probeName}`);

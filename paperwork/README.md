@@ -19,15 +19,15 @@ npm run paper:test
 需要Noto CJK、Noto Color Emoji、Chromium、Poppler及LibreOffice（soffice，可用SOFFICE_PATH覆寫）。`npm run build`會在來源改變時重建；沒有更改不重複生成。檔名包含v12及內容雜湊；manifest檢查來源與十檔checksum，舊版本／缺檔／損壞均拒絕。保留舊app.bundle雜湊檔給快取HTML使用。Pages來源為main根目錄/.nojekyll，正常非強制push；發布後須另查線上檔案，不能以本機成功當上線。
 
 <!-- paper-summary:start -->
-WS4 v12 · b0e59ed6d392
+WS4 v12 · 0332415ebb00
 
 | 教材 | 頁數（中／英） | 繁中 | English |
 | --- | ---: | --- | --- |
-| 完整學生 PDF | 4 | [下載](generated/VL4_studentPDF_zh_v12_b0e59ed6d392.pdf) | [Download](generated/VL4_studentPDF_en_v12_b0e59ed6d392.pdf) |
-| 完整學生 Word | 4 | [下載](generated/VL4_studentWord_zh_v12_b0e59ed6d392.docx) | [Download](generated/VL4_studentWord_en_v12_b0e59ed6d392.docx) |
-| 完整連答案 PDF | 4 | [下載](generated/VL4_answersPDF_zh_v12_b0e59ed6d392.pdf) | [Download](generated/VL4_answersPDF_en_v12_b0e59ed6d392.pdf) |
-| 完整連答案 Word | 4 | [下載](generated/VL4_answersWord_zh_v12_b0e59ed6d392.docx) | [Download](generated/VL4_answersWord_en_v12_b0e59ed6d392.docx) |
-| D 教師指引、配對及評分 | 4 | [下載](generated/VL4_D_zh_v12_b0e59ed6d392.pdf) | [Download](generated/VL4_D_en_v12_b0e59ed6d392.pdf) |
+| 完整學生 PDF | 4 | [下載](generated/VL4_studentPDF_zh_v12_0332415ebb00.pdf) | [Download](generated/VL4_studentPDF_en_v12_0332415ebb00.pdf) |
+| 完整學生 Word | 4 | [下載](generated/VL4_studentWord_zh_v12_0332415ebb00.docx) | [Download](generated/VL4_studentWord_en_v12_0332415ebb00.docx) |
+| 完整連答案 PDF | 4 | [下載](generated/VL4_answersPDF_zh_v12_0332415ebb00.pdf) | [Download](generated/VL4_answersPDF_en_v12_0332415ebb00.pdf) |
+| 完整連答案 Word | 4 | [下載](generated/VL4_answersWord_zh_v12_0332415ebb00.docx) | [Download](generated/VL4_answersWord_en_v12_0332415ebb00.docx) |
+| D 教師指引、配對及評分 | 4 | [下載](generated/VL4_D_zh_v12_0332415ebb00.pdf) | [Download](generated/VL4_D_en_v12_0332415ebb00.pdf) |
 <!-- paper-summary:end -->
 
 學生／答案各四頁：課題需知與情境；變量、假設、對照與重複安排；量度、均值與兩道分析；結論、其餘分析及整合解釋。姓名只在首頁，同一行。所有題目、選項及提示來自現行VL；最後題把學習重點對應為課題需知；v10刪去引用讀數／數據要求，保留選有效樣本及抗性因果解釋。

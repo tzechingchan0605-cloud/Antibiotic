@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/build-collector.mjs && node scripts/build-cloud-check.mjs && node scripts/build.mjs && node paperwork/build.mjs --if-needed",
+    "build": "node scripts/build.mjs && node paperwork/build.mjs --if-needed",
     "start": "node scripts/serve.mjs",
     "dev": "npm run build && npm start",
     "test": "node --test tests/*.test.mjs",

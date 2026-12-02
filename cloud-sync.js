@@ -1,9 +1,5 @@
 import { CLOUD_ENDPOINT, MODULE_ID, CLOUD_QUEUE_KEY, CLOUD_BACKUP_KEY, CLOUD_CONFIRMATION_KEY, TEACHER_EMAIL } from './cloud-config.js';
 import { createCloudBridge } from './cloud-bridge.js';
-import {KEYS} from './model.js';
-
-const CONNECTION_FAILURES = new Set(['CLOUD_BRIDGE_TIMEOUT', 'CLOUD_REQUEST_TIMEOUT',
-  'CLOUD_SEND_FAILED', 'RPC_RESPONSE_INVALID', 'CLOUD_BRIDGE_RECONNECTED', 'CLOUD_BRIDGE_LOAD_FAILED']);
 
 export function isStudentRecord(record) {
   return Boolean(record && record.schemaVersion === 1 && record.moduleId === MODULE_ID &&
@@ -19,7 +15,7 @@ export function createCloudSync({ endpoint = CLOUD_ENDPOINT, storage = globalThi
   status = () => {}, transport, autoFlush = true, retryBaseMs = 1500 } = {}) {
   const enabled = Boolean(endpoint?.trim());
   let bridge = transport, active, retryTimer, failures = 0, disposed = false, currentStatus;
-  let queueError = false, recoveryIssues = [];
+  let queueError = false;
 
   function readQueue() {
     try {
@@ -38,51 +34,14 @@ export function createCloudSync({ endpoint = CLOUD_ENDPOINT, storage = globalThi
     try { return readQueue().length; } catch { return 0; }
   }
 
-  function localCandidates() {
-    const best = new Map(), conflicts = new Set(), issues = [];
-    for (const key of [CLOUD_BACKUP_KEY, KEYS.records, KEYS.current, CLOUD_QUEUE_KEY]) {
-      try {
-        const raw = storage.getItem(key); if (raw === null) continue;
-        const parsed = JSON.parse(raw);
-        const records = key === KEYS.current ? (parsed ? [parsed] : []) : parsed;
-        if (!Array.isArray(records)) throw new Error();
-        for (const record of records) {
-          if (!isStudentRecord(record)) continue;
-          const old = best.get(record.id);
-          if (!old || record.version > old.version) { best.set(record.id, record); conflicts.delete(record.id); }
-          else if (record.version === old.version && JSON.stringify(record) !== JSON.stringify(old)) conflicts.add(record.id);
-        }
-      } catch { issues.push({code:'LOCAL_SOURCE_UNREADABLE',source:key}); }
-    }
-    for (const id of conflicts) issues.push({code:'LOCAL_VERSION_CONFLICT',id});
-    return {records:[...best.values()],conflicts,issues};
-  }
-
-  function isConfirmed(record) {
-    if (!enabled || !record || !Number.isSafeInteger(record.version) || record.version < 1) return false;
-    try { const entry=JSON.parse(storage.getItem(CLOUD_CONFIRMATION_KEY)||'{}')[record.id];
-      return entry?.endpoint===endpoint && Number.isSafeInteger(entry.version) && entry.version>=record.version;
-    } catch { return false; }
-  }
-
-  // Rebuild only the retry queue. Never rewrite the original answers, current
-  // record or backups; recover the greatest unambiguous version of each ID.
-  function recoverLocal() {
-    const queue=readQueue(), sources=localCandidates(); recoveryIssues=sources.issues;
-    const next=queue.map(clone); let recoveredCount=0;
-    for (const record of sources.records) {
-      if (sources.conflicts.has(record.id) || isConfirmed(record)) continue;
-      const index=next.findIndex(item=>item.id===record.id);
-      if(index<0){next.push(clone(record));recoveredCount++;}
-      else if(next[index].version<record.version){next[index]=clone(record);recoveredCount++;}
-    }
-    if(JSON.stringify(next)!==JSON.stringify(queue))persist(CLOUD_QUEUE_KEY,next);
-    return {recoveredCount,pendingCount:next.length,issues:clone(recoveryIssues)};
-  }
-
   function previouslyConfirmed() {
-    const sources=localCandidates();
-    return sources.records.length>0 && !sources.issues.length && sources.records.every(isConfirmed);
+    try {
+      const backups = JSON.parse(storage.getItem(CLOUD_BACKUP_KEY) || '[]');
+      const confirmations = JSON.parse(storage.getItem(CLOUD_CONFIRMATION_KEY) || '{}');
+      return Array.isArray(backups) && backups.length > 0 && backups.every(record =>
+        confirmations[record.id]?.endpoint === endpoint &&
+        confirmations[record.id]?.version >= record.version);
+    } catch { return false; }
   }
 
   function report(key, error) {
@@ -102,7 +61,7 @@ export function createCloudSync({ endpoint = CLOUD_ENDPOINT, storage = globalThi
 
   function scheduleRetry() {
     if (disposed || !enabled || retryTimer) return;
-    const delay = Math.min(60000, retryBaseMs * 2 ** Math.min(Math.max(0, failures - 1), 6));
+    const delay = Math.min(60000, retryBaseMs * 2 ** Math.min(failures - 1, 6));
     retryTimer = setTimeout(() => {
       retryTimer = undefined;
       flush().catch(() => {});
@@ -149,42 +108,28 @@ export function createCloudSync({ endpoint = CLOUD_ENDPOINT, storage = globalThi
     clearTimeout(retryTimer);
     retryTimer = undefined;
     try {
-      recoverLocal();
-      const failed=new Map(),attempted=new Set();
-      while(!disposed){
-        const blocked=new Set(recoveryIssues.filter(issue=>issue.code==='LOCAL_VERSION_CONFLICT').map(issue=>issue.id));
-        const eligible=readQueue().filter(item=>!blocked.has(item.id) && failed.get(item.id)?.version!==item.version);
-        const record=eligible.find(item=>!attempted.has(item.id))||eligible[0];if(!record)break;
-        attempted.add(record.id);report('syncing');
-        try{
-          const ack = await getTransport().save(clone(record));
-          if (!ack || ack.ok !== true || ack.saved !== true || ack.moduleId !== MODULE_ID ||
-              ack.id !== record.id || !Number.isSafeInteger(ack.acceptedVersion) ||
-              ack.acceptedVersion < record.version) throw new Error('SAVE_ACK_INVALID');
-          let confirmations;
-          try {
-            const savedConfirmations = JSON.parse(storage.getItem(CLOUD_CONFIRMATION_KEY) || '{}');
-            if (!savedConfirmations || Array.isArray(savedConfirmations) || typeof savedConfirmations !== 'object') throw new Error();
-            confirmations = Object.assign(Object.create(null), savedConfirmations);
-          } catch { throw new Error('LOCAL_CONFIRMATIONS_UNREADABLE'); }
-          const old=confirmations[record.id];
-          const version=Math.max(ack.acceptedVersion,old?.endpoint===endpoint&&Number.isSafeInteger(old.version)?old.version:0);
-          confirmations[record.id] = { endpoint, version };
-          persist(CLOUD_CONFIRMATION_KEY, confirmations);
-          const latest = readQueue().filter(item => item.id !== record.id || item.version > version);
-          persist(CLOUD_QUEUE_KEY, latest);failed.delete(record.id);confirmedCount++;
-        }catch(error){
-          // Reconnecting for every queued inquiry only repeats the same outage.
-          // Keep the remaining queue intact for the next connection attempt.
-          if(CONNECTION_FAILURES.has(error.message))throw error;
-          failed.set(record.id,{version:record.version,error});
+      for (let queue = readQueue(); queue.length && !disposed; queue = readQueue()) {
+        const record = queue[0];
+        report('syncing');
+        const ack = await getTransport().save(clone(record));
+        if (!ack || ack.ok !== true || ack.saved !== true || ack.moduleId !== MODULE_ID ||
+          ack.id !== record.id || !Number.isSafeInteger(ack.acceptedVersion) ||
+          ack.acceptedVersion < record.version) throw new Error('SAVE_ACK_INVALID');
+        let confirmations;
+        try {
+          const savedConfirmations = JSON.parse(storage.getItem(CLOUD_CONFIRMATION_KEY) || '{}');
+          if (!savedConfirmations || Array.isArray(savedConfirmations) || typeof savedConfirmations !== 'object') throw new Error();
+          confirmations = Object.assign(Object.create(null), savedConfirmations);
         }
+        catch { throw new Error('LOCAL_CONFIRMATIONS_UNREADABLE'); }
+        confirmations[record.id] = { endpoint, version: ack.acceptedVersion };
+        persist(CLOUD_CONFIRMATION_KEY, confirmations);
+        // A newer edit may have arrived while this request was in flight.
+        const latest = readQueue().filter(item => item.id !== record.id ||
+          item.version > ack.acceptedVersion);
+        persist(CLOUD_QUEUE_KEY, latest);
+        confirmedCount++;
       }
-      const remaining=readQueue();
-      const unresolved=[...failed].find(([id])=>remaining.some(item=>item.id===id));
-      if(unresolved)throw unresolved[1].error;
-      if(recoveryIssues.length)throw new Error(recoveryIssues[0].code);
-
       failures = 0;
       report(count() ? 'pending' : previouslyConfirmed() ? 'synced' : 'pending');
       return { enabled: true, pendingCount: count(), confirmedCount };
@@ -199,10 +144,7 @@ export function createCloudSync({ endpoint = CLOUD_ENDPOINT, storage = globalThi
   function flush() {
     if (disposed) return Promise.reject(new Error('CLOUD_SYNC_DISPOSED'));
     if (active) return active;
-    active = runFlush().finally(() => {
-      active = undefined;
-      if(enabled&&autoFlush&&!disposed){try{recoverLocal();if(count())scheduleRetry();}catch(error){report('error',error.message);scheduleRetry();}}
-    });
+    active = runFlush().finally(() => { active = undefined; });
     return active;
   }
 
@@ -245,28 +187,20 @@ export function createCloudSync({ endpoint = CLOUD_ENDPOINT, storage = globalThi
       if (enabled && autoFlush && count()) flush().catch(() => {});
     }
   };
-  const onVisible=()=>{if(!globalThis.document?.hidden)onOnline();};
-  globalThis.document?.addEventListener('visibilitychange',onVisible);
-  globalThis.window?.addEventListener('pageshow',onOnline);
   globalThis.window?.addEventListener('online', onOnline);
   globalThis.window?.addEventListener('storage', onStorage);
-  try{recoverLocal();}catch(error){recoveryIssues.push({code:error.message});}
   count();
-  report(queueError || recoveryIssues.length ? 'error' : enabled ? (count() || !previouslyConfirmed() ? 'pending' : 'synced') : 'unconfigured',
-    queueError ? 'LOCAL_QUEUE_UNREADABLE' : recoveryIssues[0]?.code);
+  report(queueError ? 'error' : enabled ? (count() || !previouslyConfirmed() ? 'pending' : 'synced') : 'unconfigured',
+    queueError ? 'LOCAL_QUEUE_UNREADABLE' : undefined);
   if (enabled && autoFlush && count()) queueMicrotask(() => flush().catch(() => {}));
 
   return {
-    enabled, enqueue, flush, list, recoverLocal, isConfirmed,
-    recoveryLookup:payload=>getTransport().recoveryLookup(payload),recoveryChoose:payload=>getTransport().recoveryChoose(payload),recoverySubmit:payload=>getTransport().recoverySubmit(payload),gradesImport:payload=>getTransport().gradesImport(payload),
-    get recoveryIssues(){return clone(recoveryIssues);},
+    enabled, enqueue, flush, list,
     get pendingCount() { return count(); },
     get state() { return currentStatus; },
     dispose() {
       disposed = true;
       clearTimeout(retryTimer);
-      globalThis.document?.removeEventListener('visibilitychange',onVisible);
-      globalThis.window?.removeEventListener('pageshow',onOnline);
       globalThis.window?.removeEventListener('online', onOnline);
       globalThis.window?.removeEventListener('storage', onStorage);
       bridge?.dispose?.();

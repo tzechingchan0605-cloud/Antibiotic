@@ -1,5 +1,7 @@
 # VL4 · 抗生素研究任務 / Antibiotic investigation
 
+> **2026-12-02 rollback:** restored the pre-1-December release `8a77543` (29 November, 11:48 Hong Kong), with the owner-confirmed reachable collector URL retained. [Exact old Code.gs and replacement steps](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-collector-update.html). Existing installations keep their spreadsheet, properties, password and browser data; do not rerun initialization. The private Google deployment requires its own owner update. [Rollback record](docs/rollback-2026-12-02.md).
+
 Independent, working bilingual inquiry laboratory based on the supplied VL4 brief and VL2 interface reference. The research proposal informs the scaffolding and assessment; it does not prescribe expected research outcomes. No VL2 source, storage keys, student records or production collection endpoint is changed or reused.
 
 繁體中文預設；右上角可自由切換 English。每次重新載入均返回空白中文登入，原有紀錄及待同步資料保留。
@@ -51,65 +53,17 @@ Existing compatible **VL4** records remain readable; VL2 transpiration data and 
 
 The supplied teacher email opens the dashboard only. Access to cloud class records additionally requires a password validated by the backend on every page of the read. Teacher demonstrations have a complete student workflow and PDF capability but are excluded from student persistence, telemetry, synchronization, exports and scoring.
 
-The teacher overview follows the VL2 seven-column layout: student name/email, class/student number, progress, observation accuracy, total active time, Hong Kong update time, and read-only learning report. Accuracy counts correct confirmed presence/diameter pairs using VL4’s existing ±1 mm rule (no zone requires 0 mm), up to twelve items for a complete inquiry; it is not an SPS total. Unconfirmed edits do not count. Active time is the saved sum across phases. Displaying, translating and opening records does not change stored answers or assessment. The teacher web table shows all cloud-saved student inquiries, including unsubmitted progress, with a submitted-only filter. It never falls back to local records. Opening a report uses the already loaded version immediately, scrolls to its PDF control and hides unsubmitted reflection drafts. A failed refresh retains the last complete successful cloud read with a clear status; class Excel still requires a fresh complete read.
+The teacher overview follows the VL2 seven-column layout: student name/email, class/student number, progress, observation accuracy, total active time, Hong Kong update time, and read-only learning report. Accuracy counts correct confirmed presence/diameter pairs using VL4’s existing ±1 mm rule (no zone requires 0 mm), up to twelve items for a complete inquiry; it is not an SPS total. Unconfirmed edits do not count. Active time is the saved sum across phases. Displaying, translating and opening records does not change stored answers or assessment. Local-only rows and loaded class-cloud rows are explicitly distinguished.
 
 The dashboard provides class-cloud Excel export only; local Excel export and JSON import have been removed. Existing local records and automatic cloud queues are retained. Class export reloads all cloud pages first. A failed read blocks class export rather than substituting partial/local records. Genuine `.xlsx` files always use Traditional Chinese and include six worksheets for current records: student answers; readings/calculations; teacher scoring; rubric; operation events; design images. Mixed-version exports add separate R2/R3/R4 scoring sheets and retain legacy chart and question evidence. Images, original/latest evidence, formulas, validation, category colours, frozen headings and filters are included.
 
 The current R4 rubric totals **29 points** (reflection has 8 marks and no longer requires a reading/data citation); R3 retains 29 points with its citation criterion; R2 retains **23 points**, with five MC questions at 1 point each and six manual marking cells. Removed chart and question tasks no longer contribute to the current score. Legacy records retain their original **32-point** rubric; totals from the two versions are not directly comparable. Required manual scores remain blank/待評 until assessed; entering 0 is different from leaving a blank. The total is gated by all required manual scores and reflection submission. Hypothesis outcome, choosing three repeats, operation speed/count, time and completion are not automatic ability scores. The rubric requires trial teaching and cross-module calibration; see [rubric](docs/rubric.md).
 
-## Latest cloud records and recovery
-
-Teacher View opens the last successfully loaded cloud record without a second network request. Refresh alone fetches updates and rebinds an open report; late replies cannot restore older data. The default view includes cloud-saved unsubmitted inquiries; the submitted-only filter hides them. No live local student records are read. Unsubmitted reflection drafts are removed from display copies only, and source data remain unchanged. The report and PDF identify the submitted version, timestamps and inquiry ID. Teacher PDF saving works for submitted inquiries even while reflection is pending; the student PDF gate still requires a submitted reflection. Use the browser print window’s Save as PDF option, following the same filename and layout as the student report.
-
-Inquiry submissions carry `inquirySaveVersion`, and final reflection records carry `finalSaveVersion`. The large completion heading says successfully submitted only after cloud acknowledgment of that inquiry/version; an unacknowledged local save is labelled pending and can be retried. The final-answer cloud notice requires a matching inquiry/version acknowledgment; completing the learning task alone does not establish a cloud save. Local retry recovery checks existing records/current/backups/queue without rewriting original answers. Separate failed records no longer block each other; timed-out transports reconnect. A failed secondary cache does not prevent queuing an already durable record, and submission does not lock as successful when primary local saving fails.
-
-See [record recovery](docs/record-recovery.md) for safe original-browser retry and a read-only XLSX recovery tool. Actual student recovery requires the real cloud data or original collector workbook; test fixtures are not recovered student records.
-
-## Collector connection update — 2 December 2026
-
-The owner’s screenshot showed the old `/exec` opening a Google Drive “cannot open this file” error page; the test device reported pending/failed synchronization. `cloud-config.js` now uses the replacement `/exec` supplied by the owner. This changes only the collector URL, never the VL4 module, storage keys, original answer records, spreadsheet configuration or passwords. Existing device backups are retried by their original inquiry IDs; acknowledgments from the previous URL do not establish a save at the new URL.
-
-The save/read workflow follows the inspected current VL1/VL2/VL3 reference sources: automatic local backup and cloud saving, Google’s embedded RPC transport, retry from the login page, and teacher visibility of saved progress before submission. The Google bootstrap frame remains rendered outside the viewport as in VL2, rather than using `display:none`. VL4 retains its own compatible collector protocol and complete paginated teacher reads. Connection-wide failures stop one retry cycle promptly rather than repeating a 45-second timeout for every queued inquiry. Record-specific conflicts still allow other records to save.
-
-Student status now identifies the current inquiry/version and distinguishes new edits from acknowledged saves. Errors show a safe error code and specific connection/setup/storage advice, never payloads or passwords. A read-only link opens the configured collector for checking. At login, **重試同步 / Retry sync** recovers existing queued answers without creating a new inquiry or requiring answers again. Teachers can inspect **all cloud-saved records** (default) or **submitted inquiries only**; drafts are labelled and include their saved version/time. Submitted report PDF and fresh full-class XLSX workflows remain available.
-
-The syllabus workflow notes are updated. No question, syllabus learning target, rubric, XLSX formula or grading maximum changes are needed for this connection/display repair. R4 remains 29 points and WS remains 24 points. Recovery stays disabled. Automated tests never write synthetic records to production. The current environment cannot connect to Google Apps Script because of its network policy, so successful live Google saving must still be checked on the original test device. Retain browser site data until its same-ID upload is acknowledged and reread by the teacher.
-
-### VL1-style JSON collector update
-
-The owner supplied the working VL1 collector after confirming that the current VL4 URL, owner execution, Anyone access and editor read checks were correct, but saves still failed. The updated VL4 bridge now uses one `collectorBridge` entry with JSON-string requests and responses. Application exceptions return a fixed-code JSON envelope through Google's normal success callback. It keeps VL4's existing two-sheet storage, authentication, IDs and complete answers; VL1's storage/module settings are not imported. Object-key order alone no longer makes a same-version retry conflict: the original raw JSON, checksum and archived chunks remain untouched.
-
-Use the [complete Code.gs update page](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-collector-update.html) to replace the existing Code.gs, Save and publish a **New version of the same deployment**. Keep the existing Script Properties, password and spreadsheet; no setup, migration or cleanup is required. Website publication cannot update this private Google deployment. Then open the [live version check](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-live-check.html): it must report **`VL4_RPC_JSON_20261202_1`**. This separate page reads only the public revision, allocated grid size and edit permissions; it never reads student answers, writes records or loads the student application. A passing probe is not a successful save. Retry from the original student browser and confirm the same inquiry ID/version in the teacher cloud view.
-
-## Missing-reflection submission without verification codes
-
-**Temporarily hidden:** the login recovery button and its hint are disabled by `REFLECTION_RECOVERY_ENABLED=false` in `ui-config.js`, at the owner’s request until Apps Script is updated. Start inquiry is unchanged. The implementation and all saved records are retained; re-enable only when the owner requests it. Recovery browser tests enable this flag only in isolated mocked bundles.
-
-By the owner's latest instruction, students can choose 補交反思 using any one matching name, class/student number or email, without verified login or an email code. The existing form allows one-field recovery while Start inquiry retains its original requirements. A unique best-matching student group opens directly; equally matching people produce a name/class/masked-email choice before answers are shown. This is profile matching, not identity verification.
-
-The selected student's submissions retain highest-score and original-time tie-breaking, unknown-score warnings, confirmation before reflection editing, and same-ID updates. Original evidence/grades remain preserved and retry does not create a second inquiry. The backend labels these supplements `profile-match-no-verification` rather than claiming verified ownership.
-
-Teacher-marked XLSX import still requires the teacher password and uses original record IDs. Grades are stored separately in `VL4_Grades`; blank imports cannot erase earlier marks. Re-export combines the supplemented reflection and prior scores with the original answer row. Downloaded files do not update automatically.
-
-**Owner action:** update the existing Apps Script deployment to the new code. No MailApp/email authorization, password reset, new spreadsheet or endpoint change is needed. GitHub publication cannot update the deployed Google project. Follow [the current upgrade guide](docs/reflection-recovery.md). Both collectors are generated by `npm run build`; automated checks use isolated records only.
-
-## Read-only check when execution details cannot be opened
-
-Open [the copy page](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-check.html) and use **Copy diagnostic**. In the existing Apps Script project, add a new Script named **VL4Check**, paste the code, save, select **checkVL4Cloud**, and **Run**. Do not replace Code.gs or redeploy for this check. Copy the **VL4_CHECK_RESULT** line from the editor’s **Execution log**. The diagnostic reads configuration and header rows only; it never calls save/setup, resets a password, reads student answer rows or changes sheets. Results contain no spreadsheet ID, email, password or answer. A passed read check does not establish write permission, the live deployment identity or successful submission.
-
-The copy page verifies the diagnostic’s SHA-256 before enabling copying, makes no Google requests, and does not load the student app or read its storage. Its pinned checksum is rebuilt by `node scripts/build-cloud-check.mjs` during `npm run build`. See [diagnostic instructions](docs/cloud-setup.md#read-only-check).
-
-## Saving still fails after the read-only check
-
-First refresh the original student browser and retry: an unclassified Google RPC failure now discards that loaded Google frame, so retry starts a fresh connection while retaining the original inquiry. If saving still fails after a passed read check and Me / Anyone deployment settings, use [the full Code.gs update page](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-collector-update.html). Copy the verified full collector into the existing Code.gs, Save, and publish a New version of the same deployment. Retain the original spreadsheet, private properties, password and endpoint; no setup rerun or cleanup is needed. Then retry from the original student browser and record the resulting acknowledgment or exact error code.
-
-The update preserves the original write order and acknowledgment rules. Unclassified native errors are converted to fixed codes for entry, index reading, chunk growth/format/write/flush, and index format/write/flush. Known compatibility/protection errors remain unchanged. Both the inline and two-file Google bridges use the same generated mapper, including string-valued RPC errors. No raw Google error, student answer or private setting is returned. This improves failure diagnosis; it does not establish that the production failure has been fixed.
-
 ## Google collection backend
 
 **The frontend uses its own VL4 Apps Script deployment in `cloud-config.js`.** Cloud class reads still require the teacher password and a complete paginated read. Automated tests substitute an isolated collector and never write to the live student endpoint; this is not a claim that live collector permissions or existing student data have been audited.
 
-Follow the [Chinese/English deployment instructions](docs/cloud-setup.md). Existing installations must retain the original VL4 spreadsheet and project. For first installation only, privately set `SPREADSHEET_ID`, `SETUP_TEACHER_PASSWORD` and exact `ALLOWED_APP_ORIGINS`, run initialization, and put the new `/exec` URL in `cloud-config.js`. Never send the teacher password in chat or put it in frontend code. **Production deployment permissions and real cross-device collection require the owner’s separate verification; isolated tests do not establish their health.**
+Follow the [Chinese/English deployment instructions](docs/cloud-setup.md). Create a new VL4 spreadsheet and Apps Script deployment, privately set `SPREADSHEET_ID`, `SETUP_TEACHER_PASSWORD` and exact `ALLOWED_APP_ORIGINS`, run initialization, and put the new `/exec` URL in `cloud-config.js`. Never send the teacher password in chat or put it in frontend code. **Production deployment permissions and real cross-device collection require the owner’s separate verification; isolated tests do not establish their health.**
 
 ## Tests and evidence
 
@@ -135,15 +89,15 @@ VL仍先探究，提交後揭示學習重點／反思，反思提交才解鎖學
 新探究保留analysisVersion2，使用rubricVersion4及taskVersion VL4-reflection-no-citation-6；最後題刪除引用讀數／數據要求，首範疇改評樣本判斷，其餘選擇、繁殖、遺傳及比例／效果機制不變。反思8分、總29分不變。舊R3／29、R2／23及歷史32分保留當時規準與獨立評分表。R3／R4六人工欄只接受整數，公式拒絕無效貼入；空白待評、0已評零分。紙本有作答機會的24分不能直接與VL29分換算。**舊下載Excel不會自動更新，須重新匯出**，先保存已評版本。
 
 <!-- paper-summary:start -->
-WS4 v12 · b0e59ed6d392
+WS4 v12 · 0332415ebb00
 
 | 教材 | 頁數（中／英） | 繁中 | English |
 | --- | ---: | --- | --- |
-| 完整學生 PDF | 4 | [下載](paperwork/generated/VL4_studentPDF_zh_v12_b0e59ed6d392.pdf) | [Download](paperwork/generated/VL4_studentPDF_en_v12_b0e59ed6d392.pdf) |
-| 完整學生 Word | 4 | [下載](paperwork/generated/VL4_studentWord_zh_v12_b0e59ed6d392.docx) | [Download](paperwork/generated/VL4_studentWord_en_v12_b0e59ed6d392.docx) |
-| 完整連答案 PDF | 4 | [下載](paperwork/generated/VL4_answersPDF_zh_v12_b0e59ed6d392.pdf) | [Download](paperwork/generated/VL4_answersPDF_en_v12_b0e59ed6d392.pdf) |
-| 完整連答案 Word | 4 | [下載](paperwork/generated/VL4_answersWord_zh_v12_b0e59ed6d392.docx) | [Download](paperwork/generated/VL4_answersWord_en_v12_b0e59ed6d392.docx) |
-| D 教師指引、配對及評分 | 4 | [下載](paperwork/generated/VL4_D_zh_v12_b0e59ed6d392.pdf) | [Download](paperwork/generated/VL4_D_en_v12_b0e59ed6d392.pdf) |
+| 完整學生 PDF | 4 | [下載](paperwork/generated/VL4_studentPDF_zh_v12_0332415ebb00.pdf) | [Download](paperwork/generated/VL4_studentPDF_en_v12_0332415ebb00.pdf) |
+| 完整學生 Word | 4 | [下載](paperwork/generated/VL4_studentWord_zh_v12_0332415ebb00.docx) | [Download](paperwork/generated/VL4_studentWord_en_v12_0332415ebb00.docx) |
+| 完整連答案 PDF | 4 | [下載](paperwork/generated/VL4_answersPDF_zh_v12_0332415ebb00.pdf) | [Download](paperwork/generated/VL4_answersPDF_en_v12_0332415ebb00.pdf) |
+| 完整連答案 Word | 4 | [下載](paperwork/generated/VL4_answersWord_zh_v12_0332415ebb00.docx) | [Download](paperwork/generated/VL4_answersWord_en_v12_0332415ebb00.docx) |
+| D 教師指引、配對及評分 | 4 | [下載](paperwork/generated/VL4_D_zh_v12_0332415ebb00.pdf) | [Download](paperwork/generated/VL4_D_en_v12_0332415ebb00.pdf) |
 <!-- paper-summary:end -->
 
 見[生成與部署](paperwork/README.md)、[教學大綱](SYLLABUS.md)、[評分與版本](docs/rubric.md)。教材預覽／下載不改學生答案、圖像、事件、計時、雲端佇列或Excel。不新增Apps Script。

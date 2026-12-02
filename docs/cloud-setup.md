@@ -1,25 +1,10 @@
-> **2026-12-02 連線更新：** 擁有人已提供替代 VL4 `/exec`（見 `cloud-config.js`）。舊網址在測試裝置顯示 Google Drive 無法開啟，並非有效保存確認。現有安裝保留原 Apps Script 專案、原試算表及密碼；不要依下方「首次安裝」步驟另建或清空資料。新網址仍須指向原 VL4 資料，執行身分為擁有人、存取為任何人、允許網站來源 `https://tzechingchan0605-cloud.github.io`。本環境的 Google 網域連線受限；未聲稱已驗證正式 Google 儲存。
->
-> **Connection update:** the owner supplied a replacement collector URL. Existing installations must keep the original project, spreadsheet and password; new-installation instructions below are not migration instructions. Verify owner execution, Anyone access and the exact website origin. Real Google storage remains unverified from this network-restricted environment.
-
-> **補交反思最新版本**：按擁有人要求，姓名／班別學號／電郵任一項配對即可補交，不需電郵驗證。沿用原試算表、專案、密碼及 /exec，依[更新指引](reflection-recovery.md)更新原部署即可，毋須 MailApp 授權。以下新建專案步驟只適用首次安裝，不用來搬移或清空現有學生資料。
+> **Existing installation rollback (2 December 2026):** use the exact pre-1-December Code.gs at [the restore page](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-collector-update.html), Save and publish a New version of the same deployment. Keep the original spreadsheet, private settings and password. Do not run initialization or clear browser/worksheet data. The first-installation instructions below are not rollback steps.
 
 # VL4 專用 Google 雲端設定 / Dedicated VL4 Google cloud setup
 
-**目前狀態 / Current status:** `cloud-config.js` 的 VL4 `/exec` 已與擁有人最新部署網址核對相同。擁有人已完成編輯器只讀檢查（通過）、Execute as: Me、Who has access: Anyone 及重新發佈，但保存仍失敗。現有專案不需重新初始化。正式 Google 儲存及跨裝置讀取尚未驗證。完整答案及圖片會保存本機，未收到後端保存確認的資料會保留在待傳佇列。自動測試攔截 Google 請求，不會傳送測試學生資料至正式收集端。
+**目前狀態 / Current status:** `cloud-config.js` 已設定教師提供的 VL4 `/exec` 網址。收集端初始化仍需擁有者完成；正式 Google 儲存及跨裝置讀取尚未驗證。完整答案及圖片會保存本機，未收到後端保存確認的資料會保留在待傳佇列。自動測試攔截 Google 請求，不會傳送測試學生資料至正式收集端。
 
-The configured endpoint matches the owner's deployed URL. Editor read checks and owner/Anyone deployment settings passed, but saves still fail; do not reinitialize the existing installation. Live Google storage and cross-device reading remain unverified. Complete answers and images stay backed up locally; unacknowledged records remain queued. Browser tests intercept Google requests and never submit synthetic student records to production.
-
-## 現有安裝：VL1 式 JSON 呼叫更新
-
-本版標記為 **`VL4_RPC_JSON_20261202_1`**。參照擁有人提供的 VL1 `collectorBridge`，改用單一 JSON 字串入口／回覆，避免把業務錯誤只交給 Google 失敗回呼。保留原 VL4 的工作表、驗證、研究 ID、題目及評分；不搬入 VL1 的資料結構。既有直接 `saveRecord`／`listRecords` 入口仍供快取頁面使用。
-
-1. 開啟[完整 Code.gs 更新頁](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-collector-update.html)，按 **Copy updated Code.gs**，在原專案 **Editor → Code.gs → 全選替換 → Save**。
-2. **Deploy → Manage deployments → Edit → New version → Deploy**，沿用目前 `/exec`、原試算表、私人屬性及密碼。毋須 Run、setupCollector、密碼重設或資料清理。
-3. 開啟[線上版本核對](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-live-check.html)。`reportedRevision` 須等於上述標記；`rpc: PASS` 表示實際 Google JSON 入口已回覆。`storage` 只核對範圍可編輯狀態及配置容量分級，不讀學生答案、不寫入、不更改佇列。`NOT_SUPPORTED`／`unreported` 表示無法確認這個新版入口。
-4. 在原學生裝置、同一瀏覽器重新整理後按 **重試同步 / Retry sync**；再由教師重新讀取同一 ID／最新版本。健康檢查通過不等於保存已成功。
-
-同版本補傳若只是 JSON 物件欄位次序不同，可確認為同一內容；任何答案、陣列次序、型別或其他欄位的差異仍屬衝突。此比較不改寫原 JSON／SHA256；更新後舊分塊及未索引候選仍保留。恢復核對期間不要執行 `pruneOrphanChunks_`。Google 私人部署必須由擁有人完成；GitHub 發佈只更新網站及可複製來源。
+The owner-provided VL4 endpoint is configured. Backend initialization remains owner-managed, and live Google storage and cross-device reading remain unverified. Complete answers and images stay backed up locally; unacknowledged records remain queued. Browser tests intercept Google requests and never submit synthetic student records to production.
 
 ## 繁體中文設定步驟
 
@@ -90,47 +75,3 @@ Live validation remains outstanding. After obtaining a new VL4 `/exec`, use a **
 本文件不要求分享教師密碼。正式部署只能由擁有者在 Google 帳戶內完成；此交付沒有代為部署或宣稱跨裝置 Google 收集已成功。
 
 No sharing of the teacher password is required. The owner must complete deployment within their own Google account; this delivery does not claim that live cross-device Google collection has already succeeded.
-
-
-## 最後版本／報告仍舊時
-
-先參照[紀錄恢復流程](record-recovery.md)。2026-12-01修正已開啟報告未隨重新讀取更新、讀取回覆次序及離開教師介面仍留舊報告的問題。網站會顯示本次讀取的資料版本；查看紀錄會重新讀取。沿用現有save/list收集介面及既有密碼，不需重設試算表才能套用網站修正。若真的缺少雲端 payload，才按原瀏覽器補傳及原始試算表核對處理。
-
-
-<a id="read-only-check"></a>
-## 執行清單無法打開時：只讀檢查 / Read-only check
-
-1. 開啟 [VL4 檢查複製頁](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-check.html)，按 **Copy diagnostic**。
-2. 在原 Apps Script 專案按 **Editor**，在 **Files** 旁按 **＋ → Script**，命名 **VL4Check**。在新檔案貼上程式，**保留原 Code.gs**。
-3. **Save** 後，頂部函數選單選 **checkVL4Cloud → Run**。若 Google 要求授權，使用擁有人帳戶授權原有試算表存取。
-4. 從 **Execution log** 複製 **VL4_CHECK_RESULT** 那行。檢查結果沒有密碼、試算表 ID、電郵或學生答案。**此檢查不用 Deploy，不用重跑 setupCollector。**
-
-The helper is a separate file, not a collector replacement. It reads private setting-presence flags and the two header rows, never student rows or payloads. It does not initialize sheets, write a test submission, change Script Properties, reset credentials, create/delete files or deploy. The pasted owner-supplied legacy collector was separately exercised with an isolated two-answer inquiry: save/list round-tripped the same ID and answers, and its generated bridge parsed successfully. This does not verify the real private configuration or Google permissions.
-
-| 結果代碼 | 下一步 |
-| --- | --- |
-| SPREADSHEET_ID_MISSING / SPREADSHEET_ID_INVALID_FORMAT | 在原專案的 Script Properties 核對原 VL4 試算表 ID；不要建立替代空表。 |
-| SPREADSHEET_PROPERTY_CONTAINS_URL | 原屬性是完整網址；核對同一份原表，使用網址 `/d/` 與下一個 `/` 之間的 ID。檢查本身不會修改屬性。 |
-| GOOGLE_AUTHORIZATION_REQUIRED | 使用專案擁有人帳戶完成 Google 要求的試算表授權，再重試；不要傳密碼。 |
-| SPREADSHEET_ACCESS_DENIED / SPREADSHEET_ID_OR_ACCESS_ERROR | 核對原 ID 是否有效及擁有人是否可存取原表；不需公開試算表。 |
-| RECORD_SHEET_HEADER_PROBLEM / PAYLOAD_SHEET_HEADER_PROBLEM | 保留原表，核對 VL4_Records、VL4_PayloadChunks 名稱及原標題，不自行清空或改原答。 |
-| READ_CHECKS_PASSED_ONLY | 只證明編輯器下的只讀檢查通過。仍需核對實際部署版本／Execute as 身分及原學生裝置的同 ID 保存確認；沒有執行寫入測試。 |
-
-The page checks a pinned SHA-256 of `google-apps-script/VL4_Check.gs` before copying. Rebuild with `node scripts/build-cloud-check.mjs` (also in `npm run build`) after editing that source. It never loads the student bundle, examines browser records or contacts Google. No changes are made to worksheet questions, assessment, Excel formulas or cloud records by viewing/copying this helper.
-
-
-## 只讀通過而保存仍失敗：固定階段代碼
-
-擁有人已回報 READ_CHECKS_PASSED_ONLY，並確認 Execute as: Me、Who has access: Anyone；重新發佈舊碼仍回傳 CLOUD_REQUEST_FAILED。這些結果沒有執行寫入，不能證明原範圍可編輯或原實際保存已成功。
-
-網站已修正通用 Google RPC 錯誤後一直重用舊連線的問題，但擁有人仍回報失敗；這不是已確認正式根因的證據。請使用上方本次 JSON 更新及線上版本核對流程，避免只依編輯器 Save／Deploy 推斷實際載入版本。獨立 VL4Check 檔案仍可保留。
-
-- SAVE_READ_INDEX_* / SAVE_READ_EXISTING_*：讀取原索引或原快照的階段。
-- SAVE_CHUNKS_FORMAT_* / SAVE_CHUNKS_WRITE_* / SAVE_CHUNKS_FLUSH_*：新內容分塊的格式、寫入或確認階段。
-- SAVE_INDEX_FORMAT_* / SAVE_INDEX_WRITE_* / SAVE_INDEX_FLUSH_*：原 ID 索引的格式、寫入或確認階段。
-- SAVE_RPC_*：Google 呼叫尚未取得可分類的保存結果；需核對實際執行版本及呼叫層。
-- 後綴 PERMISSION / AUTH_REQUIRED / LIMIT / RANGE / ACCESS / SERVICE / ERROR 是固定分類，不包含原始私人訊息，亦不是自動判定根因的證據。
-
-VERSION_CONFLICT、RECORD_PROTECTED 等既有保護碼照舊保留。失敗仍不回傳保存成功，不移除待傳紀錄、不刪原分塊；原索引可能仍指向舊可讀版本。若最後 flush 已寫入但回覆失敗，原 ID／版本的相同重試仍可取得重複確認。**不要執行 pruneOrphanChunks_**；尚未被索引的新分塊可能包含待核對的最後作答。
-
-The complete update keeps the same module, storage schema, JSON prefix, checksums, original evidence and update order. The mapper is generated from the application’s literal error-code allowlist and fixed stage/reason values; raw messages and arbitrary uppercase private text never become public error codes. Both Google RPC page forms share it. Existing password hashes, including earlier ten-character setup passwords, remain valid without reset. The teacher report, XLSX format, questions and rubric are unchanged. Student reflection recovery remains hidden.

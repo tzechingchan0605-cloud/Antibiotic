@@ -1,41 +1,10 @@
-<!doctype html>
-<html lang="zh-Hant">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VL4 · 更新收集程式 / Update collector</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f2f7f4;color:#183d40;font-family:Arial,"Noto Sans TC",sans-serif;font-size:16px;line-height:1.75}main{max-width:850px;margin:30px auto;padding:26px;background:#fff;border:1px solid #c4deda;border-radius:16px}h1{font-size:25px;color:#087b78;line-height:1.4}li{margin:12px 0}button,a.button{display:inline-block;min-height:46px;padding:10px 20px;border:1px solid #087b78;border-radius:8px;background:#087b78;color:#fff;font:inherit;cursor:pointer;text-decoration:none}button:disabled{opacity:.6}textarea{width:100%;height:220px;font:13px/1.5 monospace;margin:14px 0;padding:10px;border:1px solid #aacbc5;border-radius:8px}code{font-size:.95em;background:#edf6f3;padding:2px 5px;overflow-wrap:anywhere}.note{padding:14px;background:#edf6f3;border-left:4px solid #087b78}#status{overflow-wrap:anywhere}details{margin-top:18px}a{color:#087b78}@media(max-width:600px){main{margin:10px;padding:18px}h1{font-size:22px}}
-</style>
-</head>
-<body><main id="checkPanel" data-code-sha256="dfcd8053a4873c9ae84b488cf2315f0b4af03d092d6a4973b76182611ab3e6e3">
-<h1>VL4：更新收集程式<br>Update the existing collector</h1><p class="note">本版採用 VL1 式單一 JSON 呼叫入口，線上版本標記為 <strong>VL4_RPC_JSON_20261202_1</strong>。保存仍沿用原 VL4 工作表。<br>This version uses the VL1-style JSON RPC boundary and preserves the existing VL4 storage.</p>
-<p class="note">新版在保存失敗時回傳具體階段代碼，保留原試算表、密碼、紀錄 ID、原答及分塊。這項更新尚未證明正式保存成功。<br>The updated collector reports the failing save stage. Existing data and settings are retained.</p>
-<ol>
-<li>按 <strong>Copy updated Code.gs</strong>。</li>
-<li>返回原 Apps Script 專案，選 <strong>Editor → Code.gs</strong>，在程式區按 <strong>Ctrl+A / Cmd+A</strong>，貼上新版並 <strong>Save</strong>。這是替換 Code.gs 的完整內容；保留原 Script Properties、試算表及獨立的 VL4Check 檔案。<br>Replace the full contents of the existing <strong>Code.gs</strong>, then Save. Keep the existing private settings and spreadsheet.</li>
-<li>按 <strong>Deploy → Manage deployments → Edit（鉛筆）→ Version: New version → Deploy</strong>，沿用同一部署及網址。<br>Update the existing deployment. Keep <strong>Execute as: Me</strong> and <strong>Who has access: Anyone</strong>.</li>
-<li>發佈後先開啟<a href="./cloud-live-check.html">線上版本核對頁</a>，確認顯示 <strong>VL4_RPC_JSON_20261202_1</strong> 並把結果貼回。這一步不寫入學生資料。<br>After deployment, open the live revision check and copy its result.</li>
-<li>在原學生測試裝置、同一瀏覽器重新整理 VL4，按<strong>重試同步 / Retry sync</strong>。記下新錯誤代碼或保存成功狀態；不用重新作答。<br>Retry from the original browser. Keep the same inquiry and its answers.</li>
-</ol>
-<p><strong>只需 Save 和 Deploy；毋須執行 setupCollector、改密碼、重建試算表或清理紀錄。</strong><br>No setup rerun, password reset, spreadsheet replacement or record cleanup is needed.</p>
-<button id="copy" type="button" disabled>Copy updated Code.gs</button>
-<p id="status" role="status">Loading updated collector…</p>
-<details><summary>查看／手動複製程式 · View / manually copy code</summary><textarea id="code" readonly aria-label="Updated complete VL4 collector code" spellcheck="false"></textarea></details>
-<p><a href="./">返回 VL4 · Back to VL4</a></p>
-</main>
-<script>
-'use strict';
-const button=document.querySelector('#copy'),status=document.querySelector('#status'),code=document.querySelector('#code');
-fetch('./google-apps-script/VL4-collector-single-file.gs?v=save-stages-1',{cache:'no-store'}).then(async response=>{
- if(!response.ok)throw Error('DOWNLOAD_FAILED');const bytes=await response.arrayBuffer();
- const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
- if(hash!==document.querySelector('#checkPanel').dataset.codeSha256)throw Error('CHECKSUM_FAILED');
- const source=new TextDecoder().decode(bytes);
- if(!source.includes('function saveRecord(record)')||!source.includes('VL4_RPC_JSON_20261202_1'))throw Error('INVALID_DIAGNOSTIC');
- code.value=source;button.disabled=false;status.textContent='準備好 · Ready';
-}).catch(()=>{status.textContent='未能載入收集程式，請重新整理再試。Could not load the collector; please reload.';});
-button.addEventListener('click',async()=>{
- try{await navigator.clipboard.writeText(code.value);status.textContent='已複製。返回 Apps Script，替換 Code.gs 並 Save。Copied. Replace Code.gs in the existing project, then Save.';}
- catch{document.querySelector('details').open=true;code.focus();code.select();status.textContent='請按 Ctrl+C / Cmd+C 複製已選程式。Press Ctrl+C / Cmd+C to copy the selected code.';}
-});
-</script></body></html>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VL4 · 還原舊版 Code.gs</title><style>*{box-sizing:border-box}body{margin:0;background:#f2f7f4;color:#183d40;font:16px/1.8 Arial,sans-serif}main{max-width:820px;margin:24px auto;padding:24px;background:#fff;border:1px solid #c4deda;border-radius:14px}h1{color:#087b78;font-size:25px;line-height:1.4}li{margin:12px 0}button,a.button{display:inline-block;padding:10px 16px;min-height:46px;background:#087b78;color:#fff;border:1px solid #087b78;border-radius:8px;font:inherit;cursor:pointer}button:disabled{opacity:.5}textarea{width:100%;height:240px;font:13px/1.5 monospace}code{overflow-wrap:anywhere}a{color:#087b78}.note{padding:12px;background:#edf6f3;border-left:4px solid #087b78}@media(max-width:600px){main{margin:10px;padding:17px}}</style></head><body><main data-code-sha256="18c148eeae349c4544796f1800213b2875aea3eed851a81a589cc951b3c8ecc6">
+<h1>還原 12 月 1 日修改前的 Code.gs<br>Restore the earlier collector</h1>
+<p class="note">此檔案原封不動取自 <strong>8a77543 · 2026-11-29 11:48（香港時間）</strong>，與還原的網站版本對應。網站已沿用你提供、現時能連線的收集網址。</p>
+<ol><li>按下方 <strong>Copy old Code.gs</strong>。</li><li>打開原本的 Google Apps Script 專案，左側選 <strong>Editor → Code.gs</strong>。先將目前程式另存於私人文字檔作備份。</li><li>點入 Code.gs 程式文字區，<strong>Ctrl+A / Cmd+A → 貼上 → Save</strong>，完整替換程式內容。</li><li><strong>Deploy → Manage deployments</strong>。選 Web app URL 結尾為 <code>CwBg2djOE/exec</code> 的現有部署，按右上角鉛筆。</li><li>在 <strong>Version</strong> 選 <strong>New version → Deploy → Done</strong>。沿用目前網址、Execute as: Me、Who has access: Anyone。</li><li>重新整理 <a href="./">VL4 網站</a>。已完成的作答仍保留在原裝置及原試算表；PDF 沿用舊版完成流程。</li></ol>
+<p><strong>不用按 Run、不用執行 setupCollector、不用改 Script Properties、密碼或試算表，也不用清除瀏覽器資料。</strong></p>
+<p>這是還原舊版行為；舊版原有的同步限制仍可能存在。發佈網站不能代替你在 Google 完成上述部署。</p>
+<button id="copy" disabled>Copy old Code.gs</button> <a id="download" download="VL4_Code_before_2026-12-01.gs" href="./google-apps-script/VL4-before-2026-12-01-Code.gs">下載完整舊 Code.gs</a>
+<p id="status" role="status">正在核對檔案……</p><details><summary>查看／手動複製</summary><textarea id="code" readonly spellcheck="false" aria-label="Old complete Code.gs"></textarea></details>
+<script>const button=document.querySelector('#copy'),status=document.querySelector('#status'),code=document.querySelector('#code');fetch('./google-apps-script/VL4-before-2026-12-01-Code.gs?v=8a77543',{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error();const bytes=await r.arrayBuffer(),hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');if(hash!==document.querySelector('main').dataset.codeSha256)throw Error();const source=new TextDecoder().decode(bytes);if(!source.includes('function saveRecord(record)')||!source.includes('VL_BIO_ANTIBIOTICS'))throw Error();code.value=source;button.disabled=false;status.textContent='舊版檔案核對完成，可以複製。';}).catch(()=>status.textContent='檔案核對失敗，請重新整理；未提供未核對的程式。');button.onclick=async()=>{try{await navigator.clipboard.writeText(code.value);status.textContent='已複製舊 Code.gs，請貼入原專案並 Save。';}catch{document.querySelector('details').open=true;code.focus();code.select();status.textContent='請按 Ctrl+C / Cmd+C 複製已選取的程式。';}};</script>
+</main></body></html>
