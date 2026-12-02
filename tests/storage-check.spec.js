@@ -1,0 +1,9 @@
+import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
+test('owner diagnostic copies exact source on mobile without Google requests or local student changes',async({browser})=>{
+ const context=await browser.newContext({permissions:['clipboard-read','clipboard-write']}),page=await context.newPage(),google=[];
+ await context.route('https://script.google.com/**',route=>{google.push(route.request().url());return route.abort();});
+ await page.addInitScript(()=>{localStorage.setItem('vl4.antibiotics.records.v1','original answers');localStorage.setItem('vl4.antibiotics.cloud.queue.v1','original pending answers');});
+ try{await page.goto('/cloud-storage-check.html');await expect(page.locator('#copy')).toBeEnabled();const before=await page.evaluate(()=>({...localStorage}));await page.locator('#copy').click();expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe(await readFile(new URL('../google-apps-script/VL4_StorageCheck.gs',import.meta.url),'utf8'));await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);await expect(page.locator('iframe')).toHaveCount(0);expect(await page.evaluate(()=>({...localStorage}))).toEqual(before);expect(google).toEqual([]);}finally{await context.close();}
+});
+test('missing or corrupt diagnostic code is rejected before copying',async({browser})=>{for(const status of [404,200]){const context=await browser.newContext(),page=await context.newPage();await context.route('**/VL4_StorageCheck.gs*',route=>route.fulfill({status,body:'invalid source'}));try{await page.goto('/cloud-storage-check.html');await expect(page.locator('#status')).toContainText('檔案核對失敗');await expect(page.locator('#copy')).toBeDisabled();await expect(page.locator('#code')).toHaveValue('');}finally{await context.close();}}});

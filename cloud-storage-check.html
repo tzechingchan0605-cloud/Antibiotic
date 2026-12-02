@@ -1,0 +1,20 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VL4 · 獨立寫入診斷</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f2f7f4;color:#183d40;font:16px/1.8 Arial,sans-serif}main{max-width:820px;margin:24px auto;padding:24px;background:#fff;border:1px solid #c4deda;border-radius:14px}h1{font-size:25px;line-height:1.4;color:#087b78}li{margin:12px 0}button{padding:10px 18px;min-height:46px;background:#087b78;color:#fff;border:1px solid #087b78;border-radius:8px;font:inherit;cursor:pointer}button:disabled{opacity:.5}textarea{width:100%;height:220px;font:13px/1.5 monospace}code{overflow-wrap:anywhere}.note{padding:12px;background:#edf6f3;border-left:4px solid #087b78}a{color:#087b78}@media(max-width:600px){main{margin:10px;padding:17px}}
+</style></head><body><main data-code-sha256="bff8bff4aad2103f4c355149a97dea547fb135d3ac1be159ac01fc1a5e068431">
+<h1>VL4：取得 Google 寫入錯誤<br>Check the actual storage error</h1>
+<p class="note">這次保留原 Code.gs，不用 Deploy。診斷會在原試算表新增一張 <strong>VL4_WriteCheck_…</strong> 工作表，只寫入一行假資料（分塊大小與 VL4 相同）；不讀取學生答案，不寫入原有學生工作表，不改私人設定。</p>
+<ol><li>按下方 <strong>Copy storage check</strong>。</li><li>返回原 Google Apps Script → <strong>Editor → Files 旁的 ＋ → Script</strong>，新增檔案，命名 <strong>VL4StorageCheck</strong>。</li><li>在新檔案的程式文字區全選，貼上診斷程式，按 <strong>Save</strong>。保留原有 Code.gs。</li><li>上方函數選單選 <strong>checkVL4Storage</strong>，按 <strong>Run</strong> 一次。如 Google 要求授權，使用原專案擁有人帳戶完成。</li><li>在下方 <strong>Execution log</strong> 複製 <strong>VL4_STORAGE_RESULT</strong> 整行貼回對話。</li></ol>
+<p>診斷通過只代表獨立測試寫入成功；學生紀錄仍須另行補傳及讀回確認。測試工作表會保留，不會自動清理任何資料。</p>
+<button id="copy" disabled>Copy storage check</button><p id="status" role="status">正在核對診斷檔案……</p>
+<details><summary>查看／手動複製</summary><textarea id="code" readonly spellcheck="false" aria-label="Standalone owner storage diagnostic"></textarea></details>
+<p><a href="./">返回 VL4</a></p>
+</main><script>
+const button=document.querySelector('#copy'),status=document.querySelector('#status'),code=document.querySelector('#code');
+fetch('./google-apps-script/VL4_StorageCheck.gs?v=storage-check-1',{cache:'no-store'}).then(async response=>{
+ if(!response.ok)throw Error('DOWNLOAD_FAILED');const bytes=await response.arrayBuffer();
+ const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
+ if(sha!==document.querySelector('main').dataset.codeSha256)throw Error('CHECKSUM_FAILED');
+ code.value=new TextDecoder().decode(bytes);button.disabled=false;status.textContent='檔案已核對，可複製並新增獨立 Script 檔案。';
+}).catch(()=>status.textContent='檔案核對失敗，請重新整理；未提供未核對的程式。');
+button.onclick=async()=>{try{await navigator.clipboard.writeText(code.value);status.textContent='已複製。請新增 VL4StorageCheck 檔案、貼上並 Save。';}catch{document.querySelector('details').open=true;code.focus();code.select();status.textContent='請按 Ctrl+C / Cmd+C 複製已選取的程式。';}};
+</script></body></html>

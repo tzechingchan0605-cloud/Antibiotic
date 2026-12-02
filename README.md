@@ -61,6 +61,8 @@ The current R4 rubric totals **29 points** (reflection has 8 marks and no longer
 
 ## Google collection backend
 
+For persistent write failures after rollback, the [independent owner storage check](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-storage-check.html) captures Google's native exception. It adds a separate Script file and needs one editor Run, with no collector redeployment. It creates a new diagnostic worksheet with one dummy row; existing student sheets, answers and settings are untouched. See [scope and instructions](docs/cloud-storage-check.md). A passing diagnostic is not proof of a student save.
+
 **The frontend uses its own VL4 Apps Script deployment in `cloud-config.js`.** Cloud class reads still require the teacher password and a complete paginated read. Automated tests substitute an isolated collector and never write to the live student endpoint; this is not a claim that live collector permissions or existing student data have been audited.
 
 Follow the [Chinese/English deployment instructions](docs/cloud-setup.md). Create a new VL4 spreadsheet and Apps Script deployment, privately set `SPREADSHEET_ID`, `SETUP_TEACHER_PASSWORD` and exact `ALLOWED_APP_ORIGINS`, run initialization, and put the new `/exec` URL in `cloud-config.js`. Never send the teacher password in chat or put it in frontend code. **Production deployment permissions and real cross-device collection require the owner’s separate verification; isolated tests do not establish their health.**
