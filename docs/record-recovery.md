@@ -61,3 +61,6 @@ node scripts/recover-cloud-records.mjs ORIGINAL_COLLECTOR.xlsx
 在原 Apps Script 編輯器點 **Executions**（左側時鐘圖示），開啟最新 **Function: saveRecord / Status: Failed**，讀取 Error／Logs。只需核對錯誤訊息；不要把密碼、試算表 ID 或學生答案公開。若沒有這個執行項目，另核對原部署的執行身分與授權；不要新建空表或清除原網站資料。
 
 網站會把上次同步錯誤保留在畫面，在自動重試及待傳期間標明「重試尚未獲確認」，不再一開始重試就隱藏；只有成功確認保存才清除。這項顯示修正不改任何學生答案或待傳內容，亦不等於已解決正式收集端的保存例外。
+
+
+若不能展開 Executions 的失敗列，可改用[獨立只讀檢查](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-check.html)。這只需在原專案新增 VL4Check 檔案、Save、選 checkVL4Cloud 並 Run；不用取代 Code.gs、重新部署或重跑初始化。結果不包含學生資料或私人設定值。檢查通過仍不等於真實寫入成功，須再核對原紀錄的雲端確認。

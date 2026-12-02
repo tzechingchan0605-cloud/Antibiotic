@@ -84,3 +84,25 @@ No sharing of the teacher password is required. The owner must complete deployme
 ## 最後版本／報告仍舊時
 
 先參照[紀錄恢復流程](record-recovery.md)。2026-12-01修正已開啟報告未隨重新讀取更新、讀取回覆次序及離開教師介面仍留舊報告的問題。網站會顯示本次讀取的資料版本；查看紀錄會重新讀取。沿用現有save/list收集介面及既有密碼，不需重設試算表才能套用網站修正。若真的缺少雲端 payload，才按原瀏覽器補傳及原始試算表核對處理。
+
+
+<a id="read-only-check"></a>
+## 執行清單無法打開時：只讀檢查 / Read-only check
+
+1. 開啟 [VL4 檢查複製頁](https://tzechingchan0605-cloud.github.io/Antibiotic/cloud-check.html)，按 **Copy diagnostic**。
+2. 在原 Apps Script 專案按 **Editor**，在 **Files** 旁按 **＋ → Script**，命名 **VL4Check**。在新檔案貼上程式，**保留原 Code.gs**。
+3. **Save** 後，頂部函數選單選 **checkVL4Cloud → Run**。若 Google 要求授權，使用擁有人帳戶授權原有試算表存取。
+4. 從 **Execution log** 複製 **VL4_CHECK_RESULT** 那行。檢查結果沒有密碼、試算表 ID、電郵或學生答案。**此檢查不用 Deploy，不用重跑 setupCollector。**
+
+The helper is a separate file, not a collector replacement. It reads private setting-presence flags and the two header rows, never student rows or payloads. It does not initialize sheets, write a test submission, change Script Properties, reset credentials, create/delete files or deploy. The pasted owner-supplied legacy collector was separately exercised with an isolated two-answer inquiry: save/list round-tripped the same ID and answers, and its generated bridge parsed successfully. This does not verify the real private configuration or Google permissions.
+
+| 結果代碼 | 下一步 |
+| --- | --- |
+| SPREADSHEET_ID_MISSING / SPREADSHEET_ID_INVALID_FORMAT | 在原專案的 Script Properties 核對原 VL4 試算表 ID；不要建立替代空表。 |
+| SPREADSHEET_PROPERTY_CONTAINS_URL | 原屬性是完整網址；核對同一份原表，使用網址 `/d/` 與下一個 `/` 之間的 ID。檢查本身不會修改屬性。 |
+| GOOGLE_AUTHORIZATION_REQUIRED | 使用專案擁有人帳戶完成 Google 要求的試算表授權，再重試；不要傳密碼。 |
+| SPREADSHEET_ACCESS_DENIED / SPREADSHEET_ID_OR_ACCESS_ERROR | 核對原 ID 是否有效及擁有人是否可存取原表；不需公開試算表。 |
+| RECORD_SHEET_HEADER_PROBLEM / PAYLOAD_SHEET_HEADER_PROBLEM | 保留原表，核對 VL4_Records、VL4_PayloadChunks 名稱及原標題，不自行清空或改原答。 |
+| READ_CHECKS_PASSED_ONLY | 只證明編輯器下的只讀檢查通過。仍需核對實際部署版本／Execute as 身分及原學生裝置的同 ID 保存確認；沒有執行寫入測試。 |
+
+The page checks a pinned SHA-256 of `google-apps-script/VL4_Check.gs` before copying. Rebuild with `node scripts/build-cloud-check.mjs` (also in `npm run build`) after editing that source. It never loads the student bundle, examines browser records or contacts Google. No changes are made to worksheet questions, assessment, Excel formulas or cloud records by viewing/copying this helper.
